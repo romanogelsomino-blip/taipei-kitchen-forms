@@ -172,7 +172,7 @@ function deliveryPayload(over = {}) {
 }
 
 /**
- * The body a sales import POSTs: rows already reduced to one per store, UPC and day. With a
+ * The body a sales import POSTs: one row per store, UPC and day. With a
  * reference file the row names a real store and a real dish, like every other smoke row.
  */
 function salesPayload(over = {}) {
@@ -185,11 +185,9 @@ function salesPayload(over = {}) {
       date: s.date,
       storeId: s.cast.store.storeId,
       upc: s.cast.dishes[0].upc || '00000000000000',   // the dish's code; the reserved dish's only when the list has none
-      units: units,
-      transactions: randInt(Math.max(1, units - 5), units),
-      netSales: Math.round(units * price * 100) / 100,
-      grossSales: Math.round(units * price * 100) / 100,
-      returnedUnits: 0
+      amountSold: units,
+      unitType: 'Unit',
+      netSales: Math.round(units * price * 100) / 100
     }]
   };
 }
