@@ -712,6 +712,16 @@ select option {
 .packaging-pagination[hidden] { display: none; }
 .packaging-pagination span { font-family: 'DM Mono', monospace; font-size: 0.85rem; padding: 8px 16px; color: var(--mid); }
 
+/* Shrink panel: its charts side by side, wrapping to one column on a narrow screen */
+.shrink-charts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr));
+  gap: 20px;
+  margin-bottom: 20px;
+}
+.shrink-charts .section-card { margin-bottom: 0; min-width: 0; }
+.shrink-chart { height: 260px; position: relative; }
+
 /* Filter Controls */
 .filter-controls {
   background: var(--surface);
@@ -1919,7 +1929,8 @@ select option {
   margin-top: 16px;
   margin-bottom: 0;
 }
-.btn-apply-filters:disabled {
+.btn-apply-filters:disabled,
+.btn-clear-filters:disabled {
   background: var(--border);
   color: var(--soft);
   cursor: not-allowed;

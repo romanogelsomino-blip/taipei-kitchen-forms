@@ -228,6 +228,7 @@ window.addEventListener('DOMContentLoaded', async () => {
     renderPackaging();
     renderDeliveries();
     renderSales();
+    renderShrink();
     renderFoodSafety();
   }
 });
@@ -463,6 +464,7 @@ async function fetchData(opts) {
     renderPackaging();
     renderDeliveries();
     renderSales();
+    renderShrink();
     renderFoodSafety();
     configOnDataRefresh();   // the Config panel decides for itself what a poll may touch
   } catch (e) {
@@ -560,10 +562,6 @@ function showPanel(panelName) {
   });
 
   // Render panel-specific content
-  if (panelName === 'shrink') {
-    populateShrinkFilters(); // Populate filter dropdowns
-    renderShrinkDashboard();
-  }
   if (panelName === 'config') renderConfig();
 
   // Scroll to top on mobile when switching panels
@@ -2471,574 +2469,272 @@ async function resolveViolation(v, ui) {
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
-// Utilities
+// Shrink panel
 // ═══════════════════════════════════════════════════════════════════════════
+// Shrink is what a delivery pulled off the shelf, set against what it put on. A delivery row
+// is one store, dish and day. Ranges work as on the other panels: filter what is loaded,
+// widen when asked. Every number on the panel comes from the same filtered rows.
 
-// ═══════════════════════════════════════════════════════════════════════════
-// SHRINK TRACKING DASHBOARD
-// ═══════════════════════════════════════════════════════════════════════════
+const SHRINK_ALERT_RATE = 10;   // percent; a rate above this reads as a problem
+const SHRINK_STATE = {
+  quickRange: 7,      // 'today', a number of days, 'all', or 'custom'
+  customStart: '',
+  customEnd: '',
+  store: '',          // store key, '' for all
+  dish: '',           // dish key, '' for all
+  search: '',
+  rows: [],           // filtered rows that loaded or removed something, newest first
+  page: 1,
+  perPage: 25,
+  charts: {}
+};
 
-let shrinkTimeRange = 'today';
-let shrinkCharts = {};
-let shrinkTableData = [];
-let shrinkCurrentPage = 1;
-const SHRINK_ROWS_PER_PAGE = 25;
+const shrinkCount = n => parseInt(n, 10) || 0;
+const shrinkRate = (shrink, loaded) => (loaded > 0 ? shrink / loaded * 100 : null);
+const shrinkPercent = rate => (rate === null ? '—' : rate.toFixed(1) + '%');
+const shrinkStoreKey = d => String(d.storeSystemId || d.storeId || d.store || '');
+const shrinkDishKey = d => String(d.dishSystemId || d.dish || '');
 
-function applyShrinkFilter(range) {
-  shrinkTimeRange = range;
-
-  // Update button states
-  const buttons = document.querySelectorAll('#panel-shrink .filter-btn');
-  buttons.forEach((btn, index) => {
-    btn.classList.remove('active');
-    // Match button to range by order: today, 7days, 30days, all
-    const ranges = ['today', '7days', '30days', 'all'];
-    if (ranges[index] === range) {
-      btn.classList.add('active');
-    }
-  });
-
-  // Refresh shrink data
-  renderShrinkDashboard();
+function renderShrink() {
+  populateShrinkFilters();
+  updateShrink();
 }
 
-function renderShrinkDashboard() {
-  // Calculate date range
-  const today = new Date();
-  let startDate;
+function setShrinkQuickRange(range) {
+  SHRINK_STATE.quickRange = range;
+  SHRINK_STATE.page = 1;
+  updateShrink();
+}
 
-  switch(shrinkTimeRange) {
-    case 'today':
-      startDate = new Date(today);
-      startDate.setHours(0, 0, 0, 0);
-      break;
-    case '7days':
-      startDate = new Date(today);
-      startDate.setDate(startDate.getDate() - 7);
-      break;
-    case '30days':
-      startDate = new Date(today);
-      startDate.setDate(startDate.getDate() - 30);
-      break;
-    case 'all':
-      startDate = new Date(0); // Unix epoch
-      break;
+function applyShrinkCustomRange() {
+  const startDate = document.getElementById('shrink-custom-start').value;
+  const endDate = document.getElementById('shrink-custom-end').value;
+  if (!startDate || !endDate) {
+    alert('Please select both start and end dates');
+    return;
   }
-
-  // Filter deliveries by date range
-  const startStr = normalizeDate(startDate);
-  ensureWindow(startStr);
-  const filteredDeliveries = DATA.deliveries.filter(d => normalizeDate(d.date) >= startStr);
-
-  // Calculate shrink metrics
-  const totalLoaded = filteredDeliveries.reduce((sum, d) => sum + (parseInt(d.added) || 0), 0);
-  const totalShrink = filteredDeliveries.reduce((sum, d) => sum + (parseInt(d.removed) || 0), 0);
-  const shrinkRate = totalLoaded > 0 ? ((totalShrink / totalLoaded) * 100).toFixed(2) : 0;
-
-  // Calculate shrink by store
-  const shrinkByStore = {};
-  filteredDeliveries.forEach(d => {
-    if (!shrinkByStore[d.store]) {
-      shrinkByStore[d.store] = { loaded: 0, shrink: 0 };
-    }
-    shrinkByStore[d.store].loaded += parseInt(d.added) || 0;
-    shrinkByStore[d.store].shrink += parseInt(d.removed) || 0;
-  });
-
-  // Find highest shrink store
-  let highestShrinkStore = '';
-  let highestShrinkRate = 0;
-  Object.entries(shrinkByStore).forEach(([store, data]) => {
-    const rate = data.loaded > 0 ? (data.shrink / data.loaded) * 100 : 0;
-    if (rate > highestShrinkRate) {
-      highestShrinkRate = rate;
-      highestShrinkStore = store;
-    }
-  });
-
-  // Update metrics
-  document.getElementById('shrink-total-loaded').textContent = totalLoaded.toLocaleString();
-  document.getElementById('shrink-total-shrink').textContent = totalShrink.toLocaleString();
-  document.getElementById('shrink-rate').textContent = shrinkRate + '%';
-  // Show only store ID (operators know stores by number)
-  document.getElementById('shrink-top-store').textContent = highestShrinkStore ? `Store ${highestShrinkStore}` : 'N/A';
-
-  // Add alert styling if shrink rate is high
-  const shrinkRateCard = document.getElementById('shrink-rate').closest('.metric-card');
-  if (parseFloat(shrinkRate) > 10) {
-    shrinkRateCard.style.borderColor = 'var(--red)';
-    shrinkRateCard.style.background = '#FEE';
-  } else {
-    shrinkRateCard.style.borderColor = '';
-    shrinkRateCard.style.background = '';
-  }
-
-  // Render charts
-  renderShrinkCharts(filteredDeliveries, shrinkByStore);
-
-  // Render detailed table
-  renderShrinkTable(filteredDeliveries);
+  SHRINK_STATE.quickRange = 'custom';
+  SHRINK_STATE.customStart = startDate;
+  SHRINK_STATE.customEnd = endDate;
+  SHRINK_STATE.page = 1;
+  updateShrink();
 }
 
-function renderShrinkCharts(deliveries, shrinkByStore) {
-  // Destroy existing charts
-  Object.values(shrinkCharts).forEach(chart => chart.destroy());
-  shrinkCharts = {};
-
-  // Chart 1: Shrink Rate by Store (Bar)
-  const storeLabels = Object.keys(shrinkByStore);
-  const storeRates = storeLabels.map(store => {
-    const data = shrinkByStore[store];
-    return data.loaded > 0 ? ((data.shrink / data.loaded) * 100).toFixed(2) : 0;
-  });
-
-  const ctx1 = document.getElementById('chart-shrink-by-store');
-  shrinkCharts.byStore = new Chart(ctx1, {
-    type: 'bar',
-    data: {
-      labels: storeLabels,
-      datasets: [{
-        label: 'Shrink Rate %',
-        data: storeRates,
-        backgroundColor: 'rgba(239, 68, 68, 0.7)',
-        borderColor: '#DC2626',
-        borderWidth: 1
-      }]
-    },
-    options: {
-      responsive: true,
-      maintainAspectRatio: false,
-      plugins: {
-        legend: { display: false }
-      },
-      scales: {
-        y: {
-          beginAtZero: true,
-          title: { display: true, text: 'Shrink Rate %' }
-        }
-      }
-    }
-  });
-
-  // Chart 2: Shrink Trend Over Time (Line)
-  const shrinkByDate = {};
-  deliveries.forEach(d => {
-    const dateStr = normalizeDate(d.date);
-    if (!dateStr) return; // Skip invalid dates
-    if (!shrinkByDate[dateStr]) {
-      shrinkByDate[dateStr] = { loaded: 0, shrink: 0 };
-    }
-    // FIX: Use 'added' field (production format) with fallback to 'qtyAdded' (demo format)
-    shrinkByDate[dateStr].loaded += parseInt(d.added || d.qtyAdded) || 0;
-    shrinkByDate[dateStr].shrink += parseInt(d.removed) || 0;
-  });
-
-  const sortedDates = Object.keys(shrinkByDate).sort();
-  const trendRates = sortedDates.map(date => {
-    const data = shrinkByDate[date];
-    return data.loaded > 0 ? ((data.shrink / data.loaded) * 100).toFixed(2) : 0;
-  });
-
-  const ctx2 = document.getElementById('chart-shrink-trend');
-  shrinkCharts.trend = new Chart(ctx2, {
-    type: 'line',
-    data: {
-      labels: sortedDates,
-      datasets: [{
-        label: 'Shrink Rate %',
-        data: trendRates,
-        borderColor: '#DC2626',
-        backgroundColor: 'rgba(239, 68, 68, 0.1)',
-        tension: 0.4,
-        fill: true
-      }]
-    },
-    options: {
-      responsive: true,
-      maintainAspectRatio: false,
-      plugins: {
-        legend: { display: false }
-      },
-      scales: {
-        y: {
-          beginAtZero: true,
-          title: { display: true, text: 'Shrink Rate %' }
-        }
-      }
-    }
-  });
-
-  // Chart 3: Top 10 Items by Shrink (Horizontal Bar)
-  const shrinkByItem = {};
-  deliveries.forEach(d => {
-    const item = d.dish;
-    if (!shrinkByItem[item]) {
-      shrinkByItem[item] = 0;
-    }
-    shrinkByItem[item] += parseInt(d.removed) || 0;
-  });
-
-  const topItems = Object.entries(shrinkByItem)
-    .sort((a, b) => b[1] - a[1])
-    .slice(0, 10);
-
-  const ctx3 = document.getElementById('chart-shrink-by-item');
-  shrinkCharts.byItem = new Chart(ctx3, {
-    type: 'bar',
-    data: {
-      labels: topItems.map(([item]) => item),
-      datasets: [{
-        label: 'Total Shrink',
-        data: topItems.map(([, shrink]) => shrink),
-        backgroundColor: 'rgba(239, 68, 68, 0.7)',
-        borderColor: '#DC2626',
-        borderWidth: 1
-      }]
-    },
-    options: {
-      indexAxis: 'y',
-      responsive: true,
-      maintainAspectRatio: false,
-      plugins: {
-        legend: { display: false }
-      },
-      scales: {
-        x: {
-          beginAtZero: true,
-          title: { display: true, text: 'Units Shrink' }
-        }
-      }
-    }
-  });
-
-  // Chart 4: Loaded vs Shrink by Store (Grouped Bar)
-  const ctx4 = document.getElementById('chart-loaded-vs-shrink');
-  shrinkCharts.loadedVsShrink = new Chart(ctx4, {
-    type: 'bar',
-    data: {
-      labels: storeLabels,
-      datasets: [
-        {
-          label: 'Loaded',
-          data: storeLabels.map(store => shrinkByStore[store].loaded),
-          backgroundColor: 'rgba(34, 197, 94, 0.7)',
-          borderColor: '#16A34A',
-          borderWidth: 1
-        },
-        {
-          label: 'Shrink',
-          data: storeLabels.map(store => shrinkByStore[store].shrink),
-          backgroundColor: 'rgba(239, 68, 68, 0.7)',
-          borderColor: '#DC2626',
-          borderWidth: 1
-        }
-      ]
-    },
-    options: {
-      responsive: true,
-      maintainAspectRatio: false,
-      plugins: {
-        legend: { display: true, position: 'top' }
-      },
-      scales: {
-        y: {
-          beginAtZero: true,
-          title: { display: true, text: 'Units' }
-        }
-      }
-    }
-  });
-
-  // Chart 5: why it came off the shelf. The reason is the only thing here that says whether
-  // shrink is a forecasting problem or a handling one.
-  const byReason = {};
-  deliveries.forEach(d => {
-    const units = parseInt(d.removed, 10) || 0;
-    if (units <= 0) return;
-    const reason = (d.reason || '').trim() || 'Unspecified';
-    byReason[reason] = (byReason[reason] || 0) + units;
-  });
-  const reasons = Object.keys(byReason).sort((a, b) => byReason[b] - byReason[a]);
-
-  shrinkCharts.byReason = new Chart(document.getElementById('chart-shrink-by-reason'), {
-    type: 'doughnut',
-    data: {
-      labels: reasons,
-      datasets: [{
-        data: reasons.map(reason => byReason[reason]),
-        backgroundColor: ['#DC2626', '#EA580C', '#CA8A04', '#65A30D', '#0891B2', '#7C3AED', '#9B9B9B'],
-        borderWidth: 1
-      }]
-    },
-    options: {
-      responsive: true,
-      maintainAspectRatio: false,
-      plugins: { legend: { display: true, position: 'right' } }
-    }
-  });
+function applyShrinkAdvancedFilters() {
+  SHRINK_STATE.store = document.getElementById('shrink-store-filter').value;
+  SHRINK_STATE.dish = document.getElementById('shrink-dish-filter').value;
+  SHRINK_STATE.search = document.getElementById('shrink-search').value.trim().toLowerCase();
+  SHRINK_STATE.page = 1;
+  updateShrink();
 }
 
-function renderShrinkTable(deliveries) {
-  // Prepare table data
-  shrinkTableData = deliveries
-    .filter(d => parseInt(d.added || d.qtyAdded) > 0 || parseInt(d.removed) > 0)
-    .map(d => {
-      const loaded = parseInt(d.added || d.qtyAdded) || 0;
-      const shrink = parseInt(d.removed) || 0;
-      return {
-        date: normalizeDate(d.date),
-        store: d.store || 'Unknown',
-        item: d.dish || 'Unknown',
-        loaded: loaded,
-        shrink: shrink,
-        rate: (loaded > 0 ? ((shrink / loaded) * 100).toFixed(2) : 0),
-        reason: d.reason || 'N/A'
-      };
-    })
+function clearAllShrinkFilters() {
+  ['shrink-store-filter', 'shrink-dish-filter', 'shrink-search', 'shrink-custom-start', 'shrink-custom-end']
+    .forEach(id => { document.getElementById(id).value = ''; });
+  Object.assign(SHRINK_STATE, { store: '', dish: '', search: '', customStart: '', customEnd: '' });
+  setShrinkQuickRange(7); // Reset to default
+}
+
+/** The store and dish pickers, from what is loaded; a choice already made is kept. */
+function populateShrinkFilters() {
+  const fill = (id, all, keyOf, nameOf, chosen) => {
+    const names = new Map();
+    DATA.deliveries.forEach(d => { if (keyOf(d)) names.set(keyOf(d), nameOf(d)); });
+    const select = document.getElementById(id);
+    select.textContent = '';
+    select.appendChild(makeEl('option', '', all)).value = '';
+    Array.from(names.entries()).sort((a, b) => a[1].localeCompare(b[1])).forEach(([key, name]) => {
+      select.appendChild(makeEl('option', '', name)).value = key;
+    });
+    select.value = chosen;
+    return select.value;   // '' when the choice is no longer in the loaded rows
+  };
+  SHRINK_STATE.store = fill('shrink-store-filter', 'All Stores', shrinkStoreKey, storeNameOf, SHRINK_STATE.store);
+  SHRINK_STATE.dish = fill('shrink-dish-filter', 'All Dishes', shrinkDishKey, d => String(d.dish || ''), SHRINK_STATE.dish);
+}
+
+/** Recompute the panel from the state: range, then store, dish and search. */
+function updateShrink() {
+  const state = SHRINK_STATE;
+  document.querySelectorAll('#panel-shrink .btn-time-range').forEach(btn => btn.classList.toggle('active', btn.dataset.range == state.quickRange));
+
+  const today = getTodayDate();
+  let from = '';
+  let to = '';
+  if (state.quickRange === 'today') { from = today; to = today; }
+  else if (state.quickRange === 'custom') { from = state.customStart; to = state.customEnd; }
+  else if (state.quickRange === 'all') ensureWindow(earliestWindowFrom());
+  else from = addDaysISO(today, -state.quickRange);
+  if (from) ensureWindow(from);
+
+  state.rows = DATA.deliveries
+    .map(d => ({
+      date: normalizeDate(d.date),
+      storeKey: shrinkStoreKey(d),
+      store: storeNameOf(d) || 'Unknown',
+      dishKey: shrinkDishKey(d),
+      dish: String(d.dish || 'Unknown'),
+      loaded: shrinkCount(d.added || d.qtyAdded),   // qtyAdded is what the demo rows carry
+      shrink: shrinkCount(d.removed),
+      reason: String(d.reason || '').trim()
+    }))
+    .filter(r => (r.loaded > 0 || r.shrink > 0)
+      && (!from || r.date >= from) && (!to || r.date <= to)
+      && (!state.store || r.storeKey === state.store)
+      && (!state.dish || r.dishKey === state.dish)
+      && (!state.search || [r.date, r.store, r.dish, r.reason].some(text => text.toLowerCase().includes(state.search))))
     .sort((a, b) => b.date.localeCompare(a.date));
 
-  // Render table (show first 50 rows)
-  updateShrinkTableDisplay();
+  const byStore = shrinkTotalsBy(state.rows, r => r.storeKey, r => r.store);
+  updateShrinkMetrics(byStore);
+  updateShrinkCharts(byStore);
+  displayShrinkTable();
 }
 
-function updateShrinkTableDisplay() {
-  const tbody = document.getElementById('shrink-table-body');
-  const searchTerm = (document.getElementById('shrink-search')?.value || '').toLowerCase();
-
-  // Filter by search
-  const filtered = shrinkTableData.filter(row =>
-    row.date.includes(searchTerm) ||
-    row.store.toLowerCase().includes(searchTerm) ||
-    row.item.toLowerCase().includes(searchTerm)
-  );
-
-  if (filtered.length === 0) {
-    tbody.innerHTML = '<tr><td colspan="7" style="text-align: center; padding: 20px;">No matching records</td></tr>';
-    document.getElementById('shrink-pagination').innerHTML = '';
-    return;
-  }
-
-  // Calculate pagination
-  const totalPages = Math.ceil(filtered.length / SHRINK_ROWS_PER_PAGE);
-  if (shrinkCurrentPage > totalPages) shrinkCurrentPage = 1;
-
-  const startIdx = (shrinkCurrentPage - 1) * SHRINK_ROWS_PER_PAGE;
-  const endIdx = startIdx + SHRINK_ROWS_PER_PAGE;
-  const displayData = filtered.slice(startIdx, endIdx);
-
-  // Render table rows
-  tbody.innerHTML = displayData.map(row => `
-    <tr>
-      <td>${row.date}</td>
-      <td style="font-weight: 600; color: var(--dark);">${row.store}</td>
-      <td>${row.item}</td>
-      <td>${row.loaded}</td>
-      <td style="color: ${row.shrink > 0 ? '#DC2626' : 'inherit'}">${row.shrink}</td>
-      <td style="color: ${parseFloat(row.rate) > 10 ? '#DC2626' : 'inherit'}; font-weight: ${parseFloat(row.rate) > 10 ? '600' : 'normal'}">${row.rate}%</td>
-      <td>${row.reason}</td>
-    </tr>
-  `).join('');
-
-  // Render pagination controls
-  renderShrinkPagination(filtered.length, totalPages);
+/** Loaded and shrink summed per group, as `{ name, loaded, shrink }` in first-seen order. */
+function shrinkTotalsBy(rows, keyOf, nameOf) {
+  const groups = new Map();
+  rows.forEach(r => {
+    const key = keyOf(r);
+    if (!groups.has(key)) groups.set(key, { name: nameOf(r), loaded: 0, shrink: 0 });
+    const group = groups.get(key);
+    group.loaded += r.loaded;
+    group.shrink += r.shrink;
+  });
+  return Array.from(groups.values());
 }
 
-function renderShrinkPagination(totalRecords, totalPages) {
+function updateShrinkMetrics(byStore) {
+  const loaded = SHRINK_STATE.rows.reduce((sum, r) => sum + r.loaded, 0);
+  const shrink = SHRINK_STATE.rows.reduce((sum, r) => sum + r.shrink, 0);
+  const rate = shrinkRate(shrink, loaded);
+  const worst = byStore
+    .map(s => ({ name: s.name, rate: shrinkRate(s.shrink, s.loaded) }))
+    .filter(s => s.rate !== null && s.rate > 0)
+    .sort((a, b) => b.rate - a.rate)[0];
+
+  const grid = document.getElementById('shrink-metrics');
+  grid.textContent = '';
+  [
+    ['Items Loaded', loaded.toLocaleString(), 'Put on the shelf by deliveries', false],
+    ['Items Shrunk', shrink.toLocaleString(), 'Pulled off the shelf by deliveries', false],
+    ['Shrink Rate', shrinkPercent(rate), 'Shrunk as a share of loaded', rate !== null && rate > SHRINK_ALERT_RATE],
+    ['Highest Shrink Store', worst ? worst.name : '—', worst ? shrinkPercent(worst.rate) + ' of what it was loaded' : 'No shrink in this range', false]
+  ].forEach(([label, value, sub, alert]) => {
+    const card = makeEl('div', 'metric-card' + (alert ? ' alert' : ''));
+    card.appendChild(makeEl('div', 'metric-label', label));
+    card.appendChild(makeEl('div', 'metric-value', value));
+    card.appendChild(makeEl('div', 'metric-sub', sub));
+    grid.appendChild(card);
+  });
+}
+
+function updateShrinkCharts(byStore) {
+  Object.values(SHRINK_STATE.charts).forEach(chart => chart.destroy());
+  const rows = SHRINK_STATE.rows;
+  const red = { backgroundColor: 'rgba(239, 68, 68, 0.7)', borderColor: '#DC2626', borderWidth: 1 };
+  const green = { backgroundColor: 'rgba(34, 197, 94, 0.7)', borderColor: '#16A34A', borderWidth: 1 };
+  const rateOf = g => (shrinkRate(g.shrink, g.loaded) || 0).toFixed(2);
+  const chart = (id, type, data, options) => new Chart(document.getElementById(id), {
+    type, data, options: Object.assign({ responsive: true, maintainAspectRatio: false }, options)
+  });
+  const axis = text => ({ beginAtZero: true, title: { display: true, text } });
+  const noLegend = { legend: { display: false } };
+
+  const storeNames = byStore.map(s => s.name);
+  const byDate = shrinkTotalsBy(rows, r => r.date, r => r.date).sort((a, b) => a.name.localeCompare(b.name));
+  const topDishes = shrinkTotalsBy(rows, r => r.dishKey, r => r.dish).filter(d => d.shrink > 0).sort((a, b) => b.shrink - a.shrink).slice(0, 10);
+  const byReason = shrinkTotalsBy(rows.filter(r => r.shrink > 0), r => r.reason || 'Unspecified', r => r.reason || 'Unspecified').sort((a, b) => b.shrink - a.shrink);
+
+  SHRINK_STATE.charts = {
+    byStore: chart('chart-shrink-by-store', 'bar',
+      { labels: storeNames, datasets: [Object.assign({ label: 'Shrink Rate %', data: byStore.map(rateOf) }, red)] },
+      { plugins: noLegend, scales: { y: axis('Shrink Rate %') } }),
+    trend: chart('chart-shrink-trend', 'line',
+      { labels: byDate.map(d => new Date(d.name + 'T12:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric' })),
+        datasets: [{ label: 'Shrink Rate %', data: byDate.map(rateOf), borderColor: '#DC2626', backgroundColor: 'rgba(239, 68, 68, 0.1)', tension: 0.3, fill: true }] },
+      { plugins: noLegend, scales: { y: axis('Shrink Rate %') } }),
+    byDish: chart('chart-shrink-by-dish', 'bar',
+      { labels: topDishes.map(d => d.name), datasets: [Object.assign({ label: 'Items Shrunk', data: topDishes.map(d => d.shrink) }, red)] },
+      { indexAxis: 'y', plugins: noLegend, scales: { x: axis('Items') } }),
+    loadedVsShrink: chart('chart-loaded-vs-shrink', 'bar',
+      { labels: storeNames, datasets: [
+        Object.assign({ label: 'Loaded', data: byStore.map(s => s.loaded) }, green),
+        Object.assign({ label: 'Shrink', data: byStore.map(s => s.shrink) }, red)
+      ] },
+      { plugins: { legend: { display: true, position: 'top' } }, scales: { y: axis('Items') } }),
+    byReason: chart('chart-shrink-by-reason', 'doughnut',
+      { labels: byReason.map(r => r.name), datasets: [{ data: byReason.map(r => r.shrink), backgroundColor: ['#DC2626', '#EA580C', '#CA8A04', '#65A30D', '#0891B2', '#7C3AED', '#9B9B9B'], borderWidth: 1 }] },
+      { plugins: { legend: { display: true, position: 'right' } } })
+  };
+}
+
+function displayShrinkTable() {
+  const rows = SHRINK_STATE.rows;
+  const container = document.getElementById('shrink-table-container');
   const pagination = document.getElementById('shrink-pagination');
-
-  if (totalPages <= 1) {
-    pagination.innerHTML = `<p style="margin: 0; color: var(--soft); text-align: center;">Showing all ${totalRecords} records</p>`;
+  document.getElementById('shrink-record-count').textContent = rows.length.toLocaleString() + ' record' + (rows.length === 1 ? '' : 's');
+  document.getElementById('shrink-export').disabled = !rows.length;
+  container.textContent = '';
+  if (!rows.length) {
+    container.appendChild(makeEl('p', 'hint', 'No shrink records match the current filters'));
+    pagination.hidden = true;
     return;
   }
 
-  const startRecord = ((shrinkCurrentPage - 1) * SHRINK_ROWS_PER_PAGE) + 1;
-  const endRecord = Math.min(shrinkCurrentPage * SHRINK_ROWS_PER_PAGE, totalRecords);
+  const totalPages = Math.max(1, Math.ceil(rows.length / SHRINK_STATE.perPage));
+  SHRINK_STATE.page = Math.min(Math.max(1, SHRINK_STATE.page), totalPages);
+  const start = (SHRINK_STATE.page - 1) * SHRINK_STATE.perPage;
 
-  // Generate page buttons (show max 7: first, ..., current-1, current, current+1, ..., last)
-  let pageButtons = '';
-
-  if (totalPages <= 7) {
-    // Show all pages
-    for (let i = 1; i <= totalPages; i++) {
-      pageButtons += `<button onclick="goToShrinkPage(${i})" class="pagination-btn ${i === shrinkCurrentPage ? 'active' : ''}">${i}</button>`;
-    }
-  } else {
-    // Show first page
-    pageButtons += `<button onclick="goToShrinkPage(1)" class="pagination-btn ${1 === shrinkCurrentPage ? 'active' : ''}">1</button>`;
-
-    if (shrinkCurrentPage > 3) {
-      pageButtons += `<span class="pagination-ellipsis">...</span>`;
-    }
-
-    // Show pages around current
-    const start = Math.max(2, shrinkCurrentPage - 1);
-    const end = Math.min(totalPages - 1, shrinkCurrentPage + 1);
-
-    for (let i = start; i <= end; i++) {
-      pageButtons += `<button onclick="goToShrinkPage(${i})" class="pagination-btn ${i === shrinkCurrentPage ? 'active' : ''}">${i}</button>`;
-    }
-
-    if (shrinkCurrentPage < totalPages - 2) {
-      pageButtons += `<span class="pagination-ellipsis">...</span>`;
-    }
-
-    // Show last page
-    pageButtons += `<button onclick="goToShrinkPage(${totalPages})" class="pagination-btn ${totalPages === shrinkCurrentPage ? 'active' : ''}">${totalPages}</button>`;
-  }
-
-  pagination.innerHTML = `
-    <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 16px; margin-top: 16px;">
-      <div style="color: var(--soft); font-size: 0.9rem;">
-        Showing ${startRecord}-${endRecord} of ${totalRecords} records
-      </div>
-      <div style="display: flex; align-items: center; gap: 8px;">
-        <button onclick="goToShrinkPage(${shrinkCurrentPage - 1})" ${shrinkCurrentPage === 1 ? 'disabled' : ''} class="pagination-btn">← Prev</button>
-        ${pageButtons}
-        <button onclick="goToShrinkPage(${shrinkCurrentPage + 1})" ${shrinkCurrentPage === totalPages ? 'disabled' : ''} class="pagination-btn">Next →</button>
-      </div>
-    </div>
-  `;
-}
-
-function goToShrinkPage(page) {
-  const totalPages = Math.ceil(shrinkTableData.length / SHRINK_ROWS_PER_PAGE);
-  if (page < 1 || page > totalPages) return;
-  shrinkCurrentPage = page;
-  updateShrinkTableDisplay();
-}
-
-function filterShrinkTable() {
-  shrinkCurrentPage = 1; // Reset to first page on search
-  updateShrinkTableDisplay();
-}
-
-// ═══════════════════════════════════════════════════════════════════════════════
-// Advanced Shrink Filters & Export
-// ═══════════════════════════════════════════════════════════════════════════════
-
-function populateShrinkFilters() {
-  // Populate Store dropdown
-  const stores = [...new Set(DATA.deliveries.map(d => d.store))].filter(s => s).sort();
-  const storeSelect = document.getElementById('shrink-store-filter');
-  storeSelect.innerHTML = '<option value="">All Stores</option>' +
-    stores.map(store => `<option value="${store}">Store ${store}</option>`).join('');
-
-  // Populate Item dropdown
-  const items = [...new Set(DATA.deliveries.map(d => d.dish))].filter(i => i).sort();
-  const itemSelect = document.getElementById('shrink-item-filter');
-  itemSelect.innerHTML = '<option value="">All Items</option>' +
-    items.map(item => `<option value="${item}">${item}</option>`).join('');
-}
-
-function applyAdvancedShrinkFilters() {
-  const startDate = document.getElementById('shrink-date-start').value;
-  const endDate = document.getElementById('shrink-date-end').value;
-  const store = document.getElementById('shrink-store-filter').value;
-  const item = document.getElementById('shrink-item-filter').value;
-
-  // Clear quick filter button states
-  document.querySelectorAll('#panel-shrink .filter-btn').forEach(btn => {
-    btn.classList.remove('active');
+  const table = makeEl('table', 'data-table');
+  const thead = makeEl('thead');
+  const headRow = makeEl('tr');
+  ['Date', 'Store', 'Dish', 'Loaded', 'Shrink', 'Shrink Rate', 'Reason'].forEach(h => headRow.appendChild(makeEl('th', '', h)));
+  thead.appendChild(headRow);
+  table.appendChild(thead);
+  const tbody = makeEl('tbody');
+  rows.slice(start, start + SHRINK_STATE.perPage).forEach(r => {
+    const rate = shrinkRate(r.shrink, r.loaded);
+    const tr = makeEl('tr');
+    tr.appendChild(makeEl('td', '', r.date));
+    tr.appendChild(makeEl('td', '', r.store));
+    tr.appendChild(makeEl('td', '', r.dish));
+    tr.appendChild(makeEl('td', '', String(r.loaded)));
+    tr.appendChild(makeEl('td', r.shrink > 0 ? 'loss' : '', String(r.shrink)));
+    tr.appendChild(makeEl('td', rate !== null && rate > SHRINK_ALERT_RATE ? 'loss' : '', shrinkPercent(rate)));
+    tr.appendChild(makeEl('td', '', r.reason));
+    tbody.appendChild(tr);
   });
+  table.appendChild(tbody);
+  container.appendChild(table);
 
-  // Filter deliveries
-  let filtered = DATA.deliveries;
-
-  // Date range filter
-  if (startDate) {
-    ensureWindow(startDate);
-    filtered = filtered.filter(d => normalizeDate(d.date) >= startDate);
-  }
-  if (endDate) {
-    filtered = filtered.filter(d => normalizeDate(d.date) <= endDate);
-  }
-
-  // Store filter
-  if (store) {
-    filtered = filtered.filter(d => d.store === store);
-  }
-
-  // Item filter
-  if (item) {
-    filtered = filtered.filter(d => d.dish === item);
-  }
-
-  // Update metrics
-  const totalLoaded = filtered.reduce((sum, d) => sum + (parseInt(d.added) || 0), 0);
-  const totalShrink = filtered.reduce((sum, d) => sum + (parseInt(d.removed) || 0), 0);
-  const shrinkRate = totalLoaded > 0 ? ((totalShrink / totalLoaded) * 100).toFixed(2) : 0;
-
-  // Calculate shrink by store
-  const shrinkByStore = {};
-  filtered.forEach(d => {
-    if (!shrinkByStore[d.store]) {
-      shrinkByStore[d.store] = { loaded: 0, shrink: 0 };
-    }
-    shrinkByStore[d.store].loaded += parseInt(d.added) || 0;
-    shrinkByStore[d.store].shrink += parseInt(d.removed) || 0;
-  });
-
-  // Find highest shrink store
-  let highestShrinkStore = '';
-  let highestShrinkRate = 0;
-  Object.entries(shrinkByStore).forEach(([s, data]) => {
-    const rate = data.loaded > 0 ? (data.shrink / data.loaded) * 100 : 0;
-    if (rate > highestShrinkRate) {
-      highestShrinkRate = rate;
-      highestShrinkStore = s;
-    }
-  });
-
-  // Update metrics display
-  document.getElementById('shrink-total-loaded').textContent = totalLoaded.toLocaleString();
-  document.getElementById('shrink-total-shrink').textContent = totalShrink.toLocaleString();
-  document.getElementById('shrink-rate').textContent = shrinkRate + '%';
-  document.getElementById('shrink-top-store').textContent = highestShrinkStore ? `Store ${highestShrinkStore}` : 'N/A';
-
-  // Update charts and table
-  renderShrinkCharts(filtered, shrinkByStore);
-  renderShrinkTable(filtered);
+  pagination.hidden = totalPages <= 1;
+  document.getElementById('shrink-page-info').textContent = 'Page ' + SHRINK_STATE.page + ' of ' + totalPages;
 }
 
+function shrinkPage(delta) {
+  SHRINK_STATE.page += delta;
+  displayShrinkTable();
+}
+
+/** The records on the panel, every page of them, as a CSV download. */
 function exportShrinkToCSV() {
-  // Get current filtered data from shrinkTableData
-  if (!shrinkTableData || shrinkTableData.length === 0) {
-    alert('No data to export');
-    return;
-  }
-
-  // Create CSV header
-  const headers = ['Date', 'Store', 'Item', 'Loaded (Qty Added)', 'Shrink (Qty Removed)', 'Shrink Rate %', 'Reason'];
-  let csv = headers.join(',') + '\n';
-
-  // Add data rows
-  shrinkTableData.forEach(row => {
-    const csvRow = [
-      row.date,
-      row.store,
-      `"${row.dish}"`, // Quote in case of commas in dish name
-      row.loaded,
-      row.shrink,
-      row.shrinkRate,
-      `"${row.reason || ''}"` // Quote reason field
-    ];
-    csv += csvRow.join(',') + '\n';
+  const rows = SHRINK_STATE.rows;
+  if (!rows.length) return;
+  const quote = text => '"' + String(text).replace(/"/g, '""') + '"';
+  const lines = [['Date', 'Store', 'Dish', 'Loaded', 'Shrink', 'Shrink Rate %', 'Reason'].join(',')];
+  rows.forEach(r => {
+    const rate = shrinkRate(r.shrink, r.loaded);
+    lines.push([r.date, quote(r.store), quote(r.dish), r.loaded, r.shrink, rate === null ? '' : rate.toFixed(2), quote(r.reason)].join(','));
   });
 
-  // Create download link
-  const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
   const link = document.createElement('a');
-  const url = URL.createObjectURL(blob);
-
-  // Generate filename with timestamp
-  const timestamp = getTodayDate();
-  link.setAttribute('href', url);
-  link.setAttribute('download', `shrink-report-${timestamp}.csv`);
-  link.style.visibility = 'hidden';
-
+  link.href = URL.createObjectURL(new Blob([lines.join('\n') + '\n'], { type: 'text/csv;charset=utf-8;' }));
+  link.download = 'shrink-report-' + getTodayDate() + '.csv';
   document.body.appendChild(link);
   link.click();
   document.body.removeChild(link);
+  URL.revokeObjectURL(link.href);
 }
 
 // ═══════════════════════════════════════════════════════════════════════════════
