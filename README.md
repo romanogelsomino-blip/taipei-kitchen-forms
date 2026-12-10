@@ -124,8 +124,8 @@ The copies of `data/*.json` in git are seeds for local runs only; `node scripts/
 ## Sales data
 
 The Sales tab holds what the retailer's registers rang up, one row per store, UPC and day:
-the amount sold (net of returns, as the retailer's own totals are), its unit type (Unit, or
-Pounds for an item sold by weight) and net sales. Rows reach the backend at that grain, as
+the amount sold (net of returns, as the retailer's own totals are), its unit type (Unit(s), or
+Pound(s) for an item sold by weight) and net sales. Rows reach the backend at that grain, as
 `{ type: 'sales', rows: [...] }` keyed by the retailer's store number and UPC; the backend
 resolves the store's and dish's names and System IDs from the Reference sheet. A UPC no dish
 has is filed under the reserved `NON-TAIPEI DISH`. A store number the sheet does not have

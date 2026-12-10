@@ -11,7 +11,7 @@
 
 const SALES_ROWS_PER_REQUEST = 5000;   // a month of daily rows is about four thousand
 const SALES_UPC_PATTERN = /^\d{14}$/;
-const SALES_UNIT_TYPES = ['Unit', 'Pounds'];   // what Amount Sold counts: items, or pounds for an item sold by weight
+const SALES_UNIT_TYPES = ['Unit(s)', 'Pound(s)'];   // what Amount Sold counts: items, or pounds for an item sold by weight
 
 /** A refusal the caller caused: recorded as REJECTED, not ERROR, so it does not page support. */
 function salesRejection(message) {
