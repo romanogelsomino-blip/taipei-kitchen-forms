@@ -1143,11 +1143,6 @@ select option {
     height: 200px !important;
   }
 
-  /* Waste Charts Grid - Stack Vertically */
-  #panel-waste > div[style*="grid-template-columns:1fr 1fr"] {
-    grid-template-columns: 1fr !important;
-  }
-
   /* Data Tables - Horizontal Scroll */
   .data-table {
     display: block;
@@ -1340,11 +1335,6 @@ select option {
 
   .filter-row {
     grid-template-columns: repeat(2, 1fr);
-  }
-
-  /* Waste charts - keep 2 column on tablet */
-  #panel-waste > div[style*="grid-template-columns:1fr 1fr"] {
-    grid-template-columns: 1fr 1fr !important;
   }
 
   /* Keep top stores and recent feed side by side on tablet */

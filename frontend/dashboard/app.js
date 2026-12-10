@@ -330,8 +330,8 @@ function showConfigInstructions() {
 // ═══════════════════════════════════════════════════════════════════════════
 
 async function loadDemoData() {
-  const today = new Date().toISOString().split('T')[0];
-  const yesterday = new Date(Date.now() - 86400000).toISOString().split('T')[0];
+  const today = getTodayDate();
+  const yesterday = addDaysISO(today, -1);
 
   // The store list and the Config panel's lists come from the same published data/*.json
   // the forms read, so demo mode shows real ids rather than a second copy of them.
