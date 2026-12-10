@@ -48,9 +48,8 @@ All forms are simple web pages, hosted on GitHub Pages, opened by phone via QR c
 None of the forms is linked here on purpose. Each needs a location to be any use, and opens
 from its location's QR code or from the dashboard's home page: the production and packaging
 forms as `?kitchen=<System ID>`, the delivery form as `?store=<System ID>`. The home page also
-generates the codes. A code for a location no longer on the list is refused, and the
-production form opened bare has no kitchen chosen, which is how a batch gets logged against
-the wrong kitchen.
+generates the codes. No form has a location picker: a code for a location no longer on the
+list is refused, and so is a production or packaging form opened with no code.
 
 The pages live in `frontend/`, their scripts and stylesheet in `frontend/forms/`. See
 [Running locally](#running-locally) to try a change before pushing it.
@@ -125,15 +124,15 @@ The copies of `data/*.json` in git are seeds for local runs only; `node scripts/
 ## Sales data
 
 The Sales tab holds what the retailer's registers rang up, one row per store, UPC and day:
-units (net of returns, as the retailer's own totals are), transactions, net and gross sales,
-units returned. Rows reach the backend already reduced to that grain, as
+the amount sold (net of returns, as the retailer's own totals are), its unit type (Unit, or
+Pounds for an item sold by weight) and net sales. Rows reach the backend at that grain, as
 `{ type: 'sales', rows: [...] }` keyed by the retailer's store number and UPC; the backend
 resolves the store's and dish's names and System IDs from the Reference sheet. A UPC no dish
 has is filed under the reserved `NON-TAIPEI DISH`. A store number the sheet does not have
 gets a store created for it, unverified until someone confirms it on the Config tab. A row
 with the same Date, Store ID and UPC is replaced on re-import, never duplicated; a day the
-retailer drops from a later export stays. The rows come from the dashboard's Sales tab:
-choose the export file, the browser reads it, reduces it and shows what it will write, and
+retailer drops from a later report stays. The rows come from the dashboard's Sales tab:
+choose the retailer's weekly report, the browser reads it and shows what it will write, and
 on confirm sends it a month at a time.
 
 ---

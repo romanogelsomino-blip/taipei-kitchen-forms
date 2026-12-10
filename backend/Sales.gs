@@ -1,7 +1,7 @@
 // Sales.gs — the Sales tab: what the retailer's registers rang up, one row per store, UPC
 // and day.
 //
-// Rows arrive already reduced to that grain from the retailer's export, keyed by its own
+// Rows arrive at that grain from the retailer's weekly report, keyed by its own
 // identifiers: the store number and the item's UPC. The backend resolves both against the
 // Reference sheet — the store's name and System ID, the dish's name and System ID — and
 // writes each row in place: a row with the same Date, Store ID and UPC is replaced, not
@@ -11,6 +11,7 @@
 
 const SALES_ROWS_PER_REQUEST = 5000;   // a month of daily rows is about four thousand
 const SALES_UPC_PATTERN = /^\d{14}$/;
+const SALES_UNIT_TYPES = ['Unit', 'Pounds'];   // what Amount Sold counts: items, or pounds for an item sold by weight
 
 /** A refusal the caller caused: recorded as REJECTED, not ERROR, so it does not page support. */
 function salesRejection(message) {
@@ -29,17 +30,11 @@ function checkSalesRow(raw, index) {
   if (!REFERENCE_ORG_ID_PATTERN.test(storeId)) throw salesRejection(where + ': storeId ' + JSON.stringify(raw.storeId) + ' is not a store number.');
   const upc = String(raw.upc || '').trim();
   if (!SALES_UPC_PATTERN.test(upc)) throw salesRejection(where + ': upc must be 14 digits; got ' + JSON.stringify(raw.upc) + '.');
-  const present = key => {
+  const unitType = String(raw.unitType || '').trim();
+  if (!SALES_UNIT_TYPES.includes(unitType)) throw salesRejection(where + ': unitType must be ' + SALES_UNIT_TYPES.join(' or ') + '; got ' + JSON.stringify(raw.unitType) + '.');
+  const hundredths = key => {
     if (raw[key] === undefined || raw[key] === null || raw[key] === '') throw salesRejection(where + ': ' + key + ' is missing.');
-    return Number(raw[key]);
-  };
-  const integer = (key, min) => {
-    const n = present(key);
-    if (!Number.isInteger(n) || (min !== undefined && n < min)) throw salesRejection(where + ': ' + key + ' must be a whole number' + (min !== undefined ? ' of at least ' + min : '') + '; got ' + JSON.stringify(raw[key]) + '.');
-    return n;
-  };
-  const money = key => {
-    const n = present(key);
+    const n = Number(raw[key]);
     if (!isFinite(n)) throw salesRejection(where + ': ' + key + ' must be a number; got ' + JSON.stringify(raw[key]) + '.');
     return Math.round(n * 100) / 100;
   };
@@ -48,11 +43,9 @@ function checkSalesRow(raw, index) {
     storeId: storeId,
     upc: upc,
     city: String(raw.city || '').replace(/\s+/g, ' ').trim(),   // the retailer's city for the store, used only to name a store it creates
-    units: integer('units'),                 // net of returns, as the retailer's own totals are
-    transactions: integer('transactions', 0),
-    netSales: money('netSales'),
-    grossSales: money('grossSales'),
-    returnedUnits: integer('returnedUnits', 0)
+    amountSold: hundredths('amountSold'),    // net of returns, as the retailer's own totals are
+    unitType: unitType,
+    netSales: hundredths('netSales')
   };
 }
 
@@ -146,9 +139,8 @@ function upsertSalesRows(monthKey, rows, ctx) {
 }
 
 /**
- * Import sales rows, from a POST of { type: 'sales', rows: [{ date, storeId, upc, units,
- * transactions, netSales, grossSales, returnedUnits, city? }] }, one row per store, UPC and
- * day. Everything is checked before anything is written; a batch is rejected whole or
+ * Import sales rows, from a POST of { type: 'sales', rows: [{ date, storeId, upc, amountSold,
+ * unitType, netSales, city? }] }, one row per store, UPC and day. Everything is checked before anything is written; a batch is rejected whole or
  * applied whole, month by month.
  */
 function handleSalesImport(payload, ctx) {
@@ -162,7 +154,7 @@ function handleSalesImport(payload, ctx) {
     const seen = {};
     rows.forEach((row, i) => {
       const key = [row.date, row.storeId, row.upc].join(' / ');
-      if (seen[key]) throw salesRejection('row ' + (i + 1) + ' repeats ' + key + '. Reduce the export to one row per store, UPC and day before sending.');
+      if (seen[key]) throw salesRejection('row ' + (i + 1) + ' repeats ' + key + '. Send one row per store, UPC and day.');
       seen[key] = true;
     });
 
@@ -175,7 +167,7 @@ function handleSalesImport(payload, ctx) {
       if (!dish) { dish = dishes.catchAll; nonTaipei += 1; }
       return {
         date: row.date, store: store.name, dish: dish.name,
-        units: row.units, transactions: row.transactions, netSales: row.netSales, grossSales: row.grossSales, returnedUnits: row.returnedUnits,
+        amountSold: row.amountSold, unitType: row.unitType, netSales: row.netSales,
         upc: row.upc, storeSystemId: store.id, storeId: row.storeId, dishSystemId: dish.id
       };
     });

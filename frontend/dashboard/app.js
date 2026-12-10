@@ -367,12 +367,12 @@ async function loadDemoData() {
       { submittedAt: `${yesterday}T07:05:28.000Z`, date: yesterday, kitchen: 'Store 6112', cook: 'Jiang', dish: 'Pork Dumpling', qtyProduced: 72, qtyDiscarded: 1, discardReason: 'Out of date' }
     ],
     sales: [
-      { date: today, store: '6006', storeName: 'Store 6006', dish: 'General Tso Chicken Bento', units: 18, transactions: 17, netSales: 179.82, grossSales: 179.82, returnedUnits: 0, upc: '00024575600000', dishSystemId: 'c727a826-a4db-4a49-87d2-5c6615f44585', storeId: '6006' },
-      { date: today, store: '6006', storeName: 'Store 6006', dish: 'Shrimp Egg Roll', units: 22, transactions: 20, netSales: 176.00, grossSales: 176.00, returnedUnits: 1, upc: '00024577200000', dishSystemId: 'f48bebe2-0e28-42f7-a1cc-1163022b2ee0', storeId: '6006' },
-      { date: today, store: '6061', storeName: 'Store 6061', dish: 'Sesame Chicken Bento', units: 25, transactions: 23, netSales: 249.75, grossSales: 249.75, returnedUnits: 0, upc: '00024576100000', dishSystemId: '0aec557c-dad3-4cff-ba6c-fc6b1cb72c02', storeId: '6061' },
-      { date: today, store: '6061', storeName: 'Store 6061', dish: 'NON-TAIPEI DISH', units: 140, transactions: 118, netSales: 1764.60, grossSales: 1764.60, returnedUnits: 0, upc: '00023830700000', dishSystemId: '00000000-0000-4000-8000-000000000001', storeId: '6061' },
-      { date: yesterday, store: '6006', storeName: 'Store 6006', dish: 'General Tso Chicken Bento', units: 21, transactions: 19, netSales: 209.79, grossSales: 209.79, returnedUnits: 0, upc: '00024575600000', dishSystemId: 'c727a826-a4db-4a49-87d2-5c6615f44585', storeId: '6006' },
-      { date: yesterday, store: '6253', storeName: 'Store 6253', dish: 'Bento Chicken Lo Mein', units: 14, transactions: 14, netSales: 125.86, grossSales: 125.86, returnedUnits: 0, upc: '00022738800000', dishSystemId: '903ec8bc-2403-40a5-a8ae-3703c356d2eb', storeId: '6253' }
+      { date: today, store: '6006', storeName: 'Store 6006', dish: 'General Tso Chicken Bento', amountSold: 18, unitType: 'Unit', netSales: 179.82, upc: '00024575600000', dishSystemId: 'c727a826-a4db-4a49-87d2-5c6615f44585', storeId: '6006' },
+      { date: today, store: '6006', storeName: 'Store 6006', dish: 'Shrimp Egg Roll', amountSold: 22, unitType: 'Unit', netSales: 176.00, upc: '00024577200000', dishSystemId: 'f48bebe2-0e28-42f7-a1cc-1163022b2ee0', storeId: '6006' },
+      { date: today, store: '6061', storeName: 'Store 6061', dish: 'Sesame Chicken Bento', amountSold: 25, unitType: 'Unit', netSales: 249.75, upc: '00024576100000', dishSystemId: '0aec557c-dad3-4cff-ba6c-fc6b1cb72c02', storeId: '6061' },
+      { date: today, store: '6061', storeName: 'Store 6061', dish: 'NON-TAIPEI DISH', amountSold: 140, unitType: 'Unit', netSales: 1764.60, upc: '00023830700000', dishSystemId: '00000000-0000-4000-8000-000000000001', storeId: '6061' },
+      { date: yesterday, store: '6006', storeName: 'Store 6006', dish: 'General Tso Chicken Bento', amountSold: 21, unitType: 'Unit', netSales: 209.79, upc: '00024575600000', dishSystemId: 'c727a826-a4db-4a49-87d2-5c6615f44585', storeId: '6006' },
+      { date: yesterday, store: '6253', storeName: 'Store 6253', dish: 'Bento Chicken Lo Mein', amountSold: 14, unitType: 'Unit', netSales: 125.86, upc: '00022738800000', dishSystemId: '903ec8bc-2403-40a5-a8ae-3703c356d2eb', storeId: '6253' }
     ],
     waste: [
       { date: today, store: '6006', dish: 'Spring Roll (Veg)', removed: 2, qtyRemoved: 2, reason: 'Out of date' },
@@ -1879,9 +1879,10 @@ function renderFoodSafety() {
 // ═══════════════════════════════════════════════════════════════════════════
 // Sales panel
 // ═══════════════════════════════════════════════════════════════════════════
-// Sales rows are one store, dish and day each, from the retailer's export. The panel sums
-// our dishes by day, store and dish for the chosen range, and sets them against what the
-// deliveries put on the shelf over the same days. The retailer's other Asian-deli lines,
+// Sales rows are one store, dish and day each, from the retailer's weekly report. The panel
+// sums our dishes by day, store and dish for the chosen range, and sets them against what the
+// deliveries put on the shelf over the same days. A row's amount counts items unless its
+// unit type is Pounds; pounds are never added to units, and show only on their dish's line. The retailer's other Asian-deli lines,
 // filed under the reserved NON-TAIPEI DISH, appear only as the denominator of one number:
 // our share of what the store rang up in that category.
 
@@ -1925,22 +1926,26 @@ function setSalesQuickRange(range) {
 }
 
 const salesNumber = n => (Number(n) || 0);
+const salesPounds = r => r.unitType === 'Pounds';
+const salesUnits = r => (salesPounds(r) ? 0 : salesNumber(r.amountSold));
+const salesAmount = n => salesNumber(n).toLocaleString('en-US', { maximumFractionDigits: 2 });
 const salesMoney = n => '$' + salesNumber(n).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const salesPercent = (part, whole) => whole > 0 ? Math.round(part / whole * 100) + '%' : '—';
 
 function updateSalesMetrics() {
   const rows = SALES_STATE.rows;
-  const units = rows.reduce((s, r) => s + salesNumber(r.units), 0);
+  const units = rows.reduce((s, r) => s + salesUnits(r), 0);
   const net = rows.reduce((s, r) => s + salesNumber(r.netSales), 0);
-  const returned = rows.reduce((s, r) => s + salesNumber(r.returnedUnits), 0);
+  const unitNet = rows.reduce((s, r) => s + (salesPounds(r) ? 0 : salesNumber(r.netSales)), 0);
+  const pounds = rows.reduce((s, r) => s + (salesPounds(r) ? salesNumber(r.amountSold) : 0), 0);
   const delivered = Object.values(SALES_STATE.delivered).reduce((s, n) => s + n, 0);
   const otherNet = Object.values(SALES_STATE.otherNet).reduce((s, n) => s + n, 0);
 
   const grid = document.getElementById('sales-metrics');
   grid.textContent = '';
   [
-    ['Units Sold', units.toLocaleString(), returned ? returned.toLocaleString() + ' returned' : 'No returns'],
-    ['Net Sales', salesMoney(net), units ? salesMoney(net / units) + ' per unit' : '—'],
+    ['Units Sold', units.toLocaleString(), pounds ? 'plus ' + salesAmount(pounds) + ' lb sold by weight' : 'Nothing sold by weight'],
+    ['Net Sales', salesMoney(net), units ? salesMoney(unitNet / units) + ' per unit' : '—'],
     ['Sell-through', salesPercent(units, delivered), units.toLocaleString() + ' sold of ' + delivered.toLocaleString() + ' delivered'],
     ['Share of Asian Deli', salesPercent(net, net + otherNet), 'of ' + salesMoney(net + otherNet) + ' rung up in the category']
   ].forEach(([label, value, sub]) => {
@@ -1954,7 +1959,7 @@ function updateSalesMetrics() {
 
 function updateSalesChart() {
   const byDate = {};
-  SALES_STATE.rows.forEach(r => { const d = normalizeDate(r.date); byDate[d] = (byDate[d] || 0) + salesNumber(r.units); });
+  SALES_STATE.rows.forEach(r => { const d = normalizeDate(r.date); byDate[d] = (byDate[d] || 0) + salesUnits(r); });
   const dates = Object.keys(byDate).sort();
   if (SALES_STATE.chart) SALES_STATE.chart.destroy();
   const ctx = document.getElementById('chart-sales-units').getContext('2d');
@@ -1996,20 +2001,19 @@ function displaySalesByStore() {
   const byStore = {};
   SALES_STATE.rows.forEach(r => {
     const key = String(r.storeSystemId || r.storeId || r.store);
-    const s = byStore[key] || (byStore[key] = { name: storeNameOf(r), units: 0, transactions: 0, net: 0 });
-    s.units += salesNumber(r.units);
-    s.transactions += salesNumber(r.transactions);
+    const s = byStore[key] || (byStore[key] = { name: storeNameOf(r), units: 0, net: 0 });
+    s.units += salesUnits(r);
     s.net += salesNumber(r.netSales);
   });
   const stores = Object.entries(byStore).sort((a, b) => b[1].net - a[1].net);
   if (!stores.length) return salesEmpty(container, 'No sales rows in this range.');
   container.textContent = '';
   container.appendChild(salesTable(
-    ['Store', 'Units', 'Transactions', 'Net Sales', 'Delivered', 'Sell-through', 'Share of Asian Deli'],
+    ['Store', 'Units', 'Net Sales', 'Delivered', 'Sell-through', 'Share of Asian Deli'],
     stores.map(([number, s]) => {
       const delivered = SALES_STATE.delivered[number] || 0;
       const other = SALES_STATE.otherNet[number] || 0;
-      return [s.name, s.units.toLocaleString(), s.transactions.toLocaleString(), salesMoney(s.net), delivered.toLocaleString(), salesPercent(s.units, delivered), salesPercent(s.net, s.net + other)];
+      return [s.name, s.units.toLocaleString(), salesMoney(s.net), delivered.toLocaleString(), salesPercent(s.units, delivered), salesPercent(s.net, s.net + other)];
     })
   ));
 }
@@ -2019,106 +2023,148 @@ function displaySalesByDish() {
   const byDish = {};
   SALES_STATE.rows.forEach(r => {
     const key = String(r.dishSystemId || r.dish);
-    const d = byDish[key] || (byDish[key] = { name: r.dish, units: 0, transactions: 0, net: 0, returned: 0 });
-    d.units += salesNumber(r.units);
-    d.transactions += salesNumber(r.transactions);
+    const d = byDish[key] || (byDish[key] = { name: r.dish, amount: 0, pounds: false, net: 0 });
+    d.amount += salesNumber(r.amountSold);
+    d.pounds = d.pounds || salesPounds(r);
     d.net += salesNumber(r.netSales);
-    d.returned += salesNumber(r.returnedUnits);
   });
-  const dishes = Object.values(byDish).sort((a, b) => b.units - a.units);
+  const dishes = Object.values(byDish).sort((a, b) => b.net - a.net);
   if (!dishes.length) return salesEmpty(container, 'No sales rows in this range.');
   container.textContent = '';
   container.appendChild(salesTable(
-    ['Dish', 'Units', 'Transactions', 'Net Sales', 'Avg Net per Unit', 'Returned'],
-    dishes.map(d => [d.name, d.units.toLocaleString(), d.transactions.toLocaleString(), salesMoney(d.net), d.units ? salesMoney(d.net / d.units) : '—', d.returned.toLocaleString()])
+    ['Dish', 'Amount Sold', 'Net Sales', 'Avg Net'],
+    dishes.map(d => {
+      const per = d.pounds ? ' per lb' : ' per unit';
+      return [d.name, salesAmount(d.amount) + (d.pounds ? ' lb' : ''), salesMoney(d.net), d.amount ? salesMoney(d.net / d.amount) + per : '—'];
+    })
   ));
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
 // Sales import
 // ═══════════════════════════════════════════════════════════════════════════
-// The retailer's export is read in this browser, never uploaded. Its transaction lines are
-// reduced to one row per store, UPC and day, previewed, and sent to the backend a month at a
-// time as { type: 'sales', rows }. The backend resolves stores and dishes and replaces rows
-// in place, so the same week can be imported twice. The parser knows the DAX export's
-// columns by their names, not their positions, and reads the date out of the Transaction
-// Id, which the export carries it in.
+// The retailer's weekly report is read in this browser, never uploaded. It is a crosstab:
+// a row of dates, under each a Sum of Net Dollars and a Sum of Pound or Units column, and
+// down the side each store followed by its items. Every item and day with a figure becomes
+// one row per store, UPC and day; the rows are previewed and sent to the backend a month at
+// a time as { type: 'sales', rows }. The backend resolves stores and dishes and replaces
+// rows in place, so the same week can be imported twice. The parser finds the report's
+// columns by their headings, not their positions.
 
-const SALES_IMPORT_MAX_LINES = 50000;   // a week is about 5,000; past this, ask for a shorter export rather than freeze the tab
+const SALES_IMPORT_MAX_LINES = 50000;   // a week is about 200; past this, ask for a shorter report rather than freeze the tab
 const SALES_IMPORT = { file: null, months: null, busy: false };
 
-/** Column indexes by what the importer needs, matched on header text with the retailer's numeric prefixes ("06 Store") dropped. */
-function salesImportColumns(headerRow) {
-  const normal = cell => String(cell === undefined || cell === null ? '' : cell).replace(/^\d+\s+/, '').replace(/\s+/g, ' ').trim().toLowerCase();
-  const headers = headerRow.map(normal);
-  const wanted = { store: 'store', upc: 'upc', transactionId: 'transaction id', gross: 'product gross sales', net: 'product net sales', units: 'scanned units', city: 'city' };
-  const at = {};
-  const missing = [];
-  Object.keys(wanted).forEach(key => {
-    at[key] = headers.indexOf(wanted[key]);
-    if (at[key] < 0 && key !== 'city') missing.push(wanted[key]);
-  });
-  if (missing.length) throw new Error('The sheet has no column for: ' + missing.join(', ') + '. Expected the DAX export\'s columns.');
-  return at;
+const salesImportText = cell => String(cell === undefined || cell === null ? '' : cell).replace(/\s+/g, ' ').trim();
+
+/** A date heading as YYYY-MM-DD, from MM/DD/YYYY or YYYY-MM-DD text or a spreadsheet date serial; '' for anything else. */
+function salesImportDate(cell) {
+  let y, m, d;
+  if (typeof cell === 'number') {
+    const parsed = cell > 20000 && cell < 80000 ? XLSX.SSF.parse_date_code(cell) : null;
+    if (!parsed) return '';
+    y = parsed.y; m = parsed.m; d = parsed.d;
+  } else {
+    const text = salesImportText(cell);
+    const us = text.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
+    const iso = text.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+    if (us) { m = Number(us[1]); d = Number(us[2]); y = Number(us[3]); }
+    else if (iso) { y = Number(iso[1]); m = Number(iso[2]); d = Number(iso[3]); }
+    else return '';
+  }
+  const date = y + '-' + String(m).padStart(2, '0') + '-' + String(d).padStart(2, '0');
+  const check = new Date(date + 'T12:00:00Z');
+  return !isNaN(check.getTime()) && check.toISOString().slice(0, 10) === date ? date : '';
 }
 
-/** The first sheet whose first row is the export's header row, with its rows as arrays. */
+/**
+ * Where the figures are, from the row of dates and the row of headings under it: a net and
+ * an amount column per day, and the report's own total of net dollars. A date stands over
+ * both of its columns but is written only above the first.
+ */
+function salesImportColumns(dateRow, headerRow) {
+  const byDate = {};
+  let date = '';
+  let totalNet = -1;
+  headerRow.forEach((cell, i) => {
+    const above = salesImportText(dateRow[i]);
+    if (above) {
+      date = salesImportDate(dateRow[i]);
+      if (above.toLowerCase() === 'total sum of net dollars') totalNet = i;
+    }
+    if (!date) return;
+    const heading = salesImportText(cell).toLowerCase();
+    const day = byDate[date] || (byDate[date] = { date: date, net: -1, amount: -1 });
+    if (heading === 'sum of net dollars') day.net = i;
+    if (heading === 'sum of pound or units') day.amount = i;
+  });
+  return { days: Object.values(byDate).filter(day => day.net >= 0 && day.amount >= 0), totalNet: totalNet };
+}
+
+/** The first sheet laid out as the weekly report, with where its figures are and the lines under its headings. */
 function salesImportSheet(workbook) {
   for (const name of workbook.SheetNames) {
     const rows = XLSX.utils.sheet_to_json(workbook.Sheets[name], { header: 1, raw: true, defval: '' });
-    const first = rows.findIndex(row => row.some(cell => String(cell).trim() !== ''));
-    if (first < 0) continue;
-    try {
-      const columns = salesImportColumns(rows[first]);
-      return { name: name, columns: columns, lines: rows.slice(first + 1) };
-    } catch (e) {
-      // not this sheet; the DAX file's first sheet is its report description
-    }
+    const at = rows.findIndex(row => {
+      const headings = row.map(cell => salesImportText(cell).toLowerCase());
+      return headings.includes('sum of net dollars') && headings.includes('sum of pound or units');
+    });
+    if (at < 1) continue;
+    const columns = salesImportColumns(rows[at - 1], rows[at]);
+    if (!columns.days.length) continue;
+    const label = rows[at].findIndex(cell => salesImportText(cell).toLowerCase() === 'row labels');
+    return { name: name, label: Math.max(label, 0), days: columns.days, totalNet: columns.totalNet, first: at + 2, lines: rows.slice(at + 1) };
   }
-  throw new Error('No sheet in the file has the export\'s columns (Store, UPC, Transaction Id, Product Net Sales, Scanned Units).');
+  throw new Error('No sheet in the file is laid out as the weekly sales report: a row of dates over Sum of Net Dollars and Sum of Pound or Units columns.');
 }
 
-/** Transaction lines reduced to one row per store, UPC and day. */
-function salesImportReduce(lines, at) {
-  const cell = (line, key) => (at[key] < 0 ? '' : line[at[key]]);
+/**
+ * The report's lines as one row per store, UPC and day. A STORE line starts a store and
+ * carries only its subtotal; the item lines under it belong to it. An item is in pounds when
+ * its description says LB or any of its amounts is not a whole number, in units otherwise.
+ */
+function salesImportRows(sheet) {
+  const blank = cell => salesImportText(cell) === '';
   const rows = {};
+  const pounds = {};   // UPC -> true once anything says the item is sold by weight
+  let store = '';
   let kept = 0;
   let skipped = 0;
+  let reportNet = null;
   const bad = [];
-  lines.forEach((line, i) => {
-    const storeText = String(cell(line, 'store') || '').trim();
-    const upcText = String(cell(line, 'upc') || '').trim();
-    const idText = String(cell(line, 'transactionId') || '').replace(/\D/g, '');
-    if (!storeText && !upcText && !idText) { skipped += 1; return; }   // a blank line, as the export ends with
-    const store = (storeText.match(/(\d+)\s*$/) || [])[1];
-    let upc = (upcText.match(/^\d+/) || [])[0] || '';
-    if (upc && upc.length < 14) upc = upc.padStart(14, '0');   // a UPC saved through a spreadsheet that dropped its leading zeros
-    const date = /^\d{8}/.test(idText) ? idText.slice(0, 4) + '-' + idText.slice(4, 6) + '-' + idText.slice(6, 8) : '';
-    const dateOk = date && !isNaN(new Date(date + 'T12:00:00Z').getTime()) && new Date(date + 'T12:00:00Z').toISOString().slice(0, 10) === date;
-    if (!store || upc.length !== 14 || !dateOk) {
-      if (bad.length < 5) bad.push('line ' + (i + 2) + ': ' + [storeText || '(no store)', upcText || '(no UPC)', idText || '(no transaction id)'].join(' / '));
+  sheet.lines.forEach((line, i) => {
+    const label = salesImportText(line[sheet.label]);
+    if (!label) return;
+    if (/^grand total$/i.test(label)) {
+      if (sheet.totalNet >= 0 && !blank(line[sheet.totalNet])) reportNet = Number(line[sheet.totalNet]);
+      return;
+    }
+    const storeLine = label.match(/^store\s+(\d+)$/i);
+    if (storeLine) { store = storeLine[1]; return; }
+    const item = label.match(/^(\d{8,14})\s+(\S.*)$/);
+    const figures = sheet.days.filter(day => !blank(line[day.net]) || !blank(line[day.amount]))
+      .map(day => ({ date: day.date, net: Number(line[day.net] || 0), amount: Number(line[day.amount] || 0) }));
+    if (!item || !store || figures.some(f => !isFinite(f.net) || !isFinite(f.amount))) {
+      if (bad.length < 5) bad.push('line ' + (sheet.first + i) + ': ' + label + (!store ? ' (no store above it)' : !item ? ' (no UPC)' : ' (a figure is not a number)'));
       skipped += 1;
       return;
     }
-    const units = Math.round(Number(cell(line, 'units')) || 0);
-    const net = Number(cell(line, 'net')) || 0;
-    const gross = Number(cell(line, 'gross')) || 0;
-    const key = date + '|' + store + '|' + upc;
-    const row = rows[key] || (rows[key] = { date: date, storeId: store, upc: upc, city: String(cell(line, 'city') || '').trim(), units: 0, netSales: 0, grossSales: 0, returnedUnits: 0, baskets: new Set() });
-    row.units += units;
-    row.netSales += net;
-    row.grossSales += gross;
-    if (units < 0) row.returnedUnits += -units;
-    row.baskets.add(idText);
+    const upc = item[1].padStart(14, '0');   // a UPC saved through a spreadsheet that dropped its leading zeros
+    if (/\bLBS?\b/i.test(item[2])) pounds[upc] = true;
+    figures.forEach(f => {
+      if (!Number.isInteger(Math.round(f.amount * 100) / 100)) pounds[upc] = true;
+      const key = f.date + '|' + store + '|' + upc;
+      const row = rows[key] || (rows[key] = { date: f.date, storeId: store, upc: upc, amountSold: 0, netSales: 0 });
+      row.amountSold += f.amount;
+      row.netSales += f.net;
+    });
     kept += 1;
   });
   const out = Object.values(rows).map(row => ({
-    date: row.date, storeId: row.storeId, upc: row.upc, city: row.city,
-    units: row.units, transactions: row.baskets.size,
-    netSales: Math.round(row.netSales * 100) / 100, grossSales: Math.round(row.grossSales * 100) / 100,
-    returnedUnits: row.returnedUnits
+    date: row.date, storeId: row.storeId, upc: row.upc,
+    amountSold: Math.round(row.amountSold * 100) / 100, unitType: pounds[row.upc] ? 'Pounds' : 'Unit',
+    netSales: Math.round(row.netSales * 100) / 100
   })).sort((a, b) => (a.date + a.storeId + a.upc).localeCompare(b.date + b.storeId + b.upc));
-  return { rows: out, kept: kept, skipped: skipped, bad: bad };
+  return { rows: out, kept: kept, skipped: skipped, bad: bad, reportNet: reportNet };
 }
 
 function salesImportSay(text, bad) {
@@ -2149,10 +2195,10 @@ async function salesImportPick(input) {
     const workbook = XLSX.read(data, { type: 'array', dense: true });
     const sheet = salesImportSheet(workbook);
     if (sheet.lines.length > SALES_IMPORT_MAX_LINES) {
-      throw new Error('The sheet has ' + sheet.lines.length.toLocaleString() + ' lines; the importer takes up to ' + SALES_IMPORT_MAX_LINES.toLocaleString() + '. Export a shorter range.');
+      throw new Error('The sheet has ' + sheet.lines.length.toLocaleString() + ' lines; the importer takes up to ' + SALES_IMPORT_MAX_LINES.toLocaleString() + '. Send a shorter report.');
     }
-    const reduced = salesImportReduce(sheet.lines, sheet.columns);
-    if (!reduced.rows.length) throw new Error('No usable lines: every line lacked a store, a 14-digit UPC or a dated Transaction Id.' + (reduced.bad.length ? ' First: ' + reduced.bad[0] : ''));
+    const reduced = salesImportRows(sheet);
+    if (!reduced.rows.length) throw new Error('No usable lines: no item line under a store had a UPC and a figure.' + (reduced.bad.length ? ' First: ' + reduced.bad[0] : ''));
 
     const months = {};
     reduced.rows.forEach(row => { const m = row.date.slice(0, 7); (months[m] = months[m] || []).push(row); });
@@ -2167,7 +2213,7 @@ async function salesImportPick(input) {
   }
 }
 
-/** What the import will do, from the reduced rows and the reference lists: the user confirms against this. */
+/** What the import will do, from the report's rows and the reference lists: the user confirms against this. */
 function salesImportPreview(reduced, months) {
   const reference = DATA.reference || {};
   const knownStores = new Set((reference.stores || []).map(s => String(s.storeId)));
@@ -2177,7 +2223,9 @@ function salesImportPreview(reduced, months) {
   const newStores = stores.filter(s => !knownStores.has(s));
   const other = reduced.rows.filter(r => !knownUpcs.has(r.upc));
   const otherUpcs = new Set(other.map(r => r.upc));
-  const returns = reduced.rows.filter(r => r.returnedUnits > 0).length;
+  const byWeight = reduced.rows.filter(salesPounds);
+  const net = Math.round(reduced.rows.reduce((s, r) => s + r.netSales, 0) * 100) / 100;
+  const netOff = reduced.reportNet !== null && Math.abs(net - reduced.reportNet) >= 0.005;
 
   const box = document.getElementById('sales-import-preview');
   box.textContent = '';
@@ -2188,12 +2236,13 @@ function salesImportPreview(reduced, months) {
     box.appendChild(row);
   };
   line('Days', dates[0] + ' to ' + dates[dates.length - 1] + ' (' + new Set(dates).size + ' days)');
-  line('Lines read', reduced.kept.toLocaleString() + (reduced.skipped ? ', ' + reduced.skipped.toLocaleString() + ' skipped' : ''), reduced.bad.length > 0);
+  line('Items read', reduced.kept.toLocaleString() + (reduced.skipped ? ', ' + reduced.skipped.toLocaleString() + ' skipped' : ''), reduced.bad.length > 0);
   if (reduced.bad.length) line('Skipped because', reduced.bad.join('; ') + (reduced.skipped > reduced.bad.length ? '; …' : ''), true);
   line('Rows to write', reduced.rows.length.toLocaleString() + ' — ' + Object.keys(months).sort().map(m => m + ': ' + months[m].length.toLocaleString()).join(', '));
   line('Stores', stores.length + (newStores.length ? ' — ' + newStores.length + ' not on the list, to be added unverified: ' + newStores.join(', ') : ', all on the list'), newStores.length > 0);
   line('Our dishes', (reduced.rows.length - other.length).toLocaleString() + ' rows; ' + other.length.toLocaleString() + ' rows of ' + otherUpcs.size + ' other items go to NON-TAIPEI DISH');
-  if (returns) line('Returns', returns.toLocaleString() + ' rows carry returned units');
+  if (byWeight.length) line('By weight', byWeight.length.toLocaleString() + ' rows of ' + new Set(byWeight.map(r => r.upc)).size + ' items are in pounds; the rest are in units');
+  line('Net sales', salesMoney(net) + (reduced.reportNet === null ? '' : netOff ? ' — the report\'s Grand Total says ' + salesMoney(reduced.reportNet) : ', the report\'s Grand Total'), netOff);
   box.hidden = false;
 }
 
