@@ -186,7 +186,7 @@ function salesPayload(over = {}) {
       storeId: s.cast.store.storeId,
       upc: s.cast.dishes[0].upc || '00000000000000',   // the dish's code; the reserved dish's only when the list has none
       amountSold: units,
-      unitType: 'Unit',
+      unitType: 'Unit(s)',
       netSales: Math.round(units * price * 100) / 100
     }]
   };

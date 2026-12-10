@@ -367,12 +367,12 @@ async function loadDemoData() {
       { submittedAt: `${yesterday}T07:05:28.000Z`, date: yesterday, kitchen: 'Store 6112', cook: 'Jiang', dish: 'Pork Dumpling', qtyProduced: 72, qtyDiscarded: 1, discardReason: 'Out of date' }
     ],
     sales: [
-      { date: today, store: '6006', storeName: 'Store 6006', dish: 'General Tso Chicken Bento', amountSold: 18, unitType: 'Unit', netSales: 179.82, upc: '00024575600000', dishSystemId: 'c727a826-a4db-4a49-87d2-5c6615f44585', storeId: '6006' },
-      { date: today, store: '6006', storeName: 'Store 6006', dish: 'Shrimp Egg Roll', amountSold: 22, unitType: 'Unit', netSales: 176.00, upc: '00024577200000', dishSystemId: 'f48bebe2-0e28-42f7-a1cc-1163022b2ee0', storeId: '6006' },
-      { date: today, store: '6061', storeName: 'Store 6061', dish: 'Sesame Chicken Bento', amountSold: 25, unitType: 'Unit', netSales: 249.75, upc: '00024576100000', dishSystemId: '0aec557c-dad3-4cff-ba6c-fc6b1cb72c02', storeId: '6061' },
-      { date: today, store: '6061', storeName: 'Store 6061', dish: 'NON-TAIPEI DISH', amountSold: 140, unitType: 'Unit', netSales: 1764.60, upc: '00023830700000', dishSystemId: '00000000-0000-4000-8000-000000000001', storeId: '6061' },
-      { date: yesterday, store: '6006', storeName: 'Store 6006', dish: 'General Tso Chicken Bento', amountSold: 21, unitType: 'Unit', netSales: 209.79, upc: '00024575600000', dishSystemId: 'c727a826-a4db-4a49-87d2-5c6615f44585', storeId: '6006' },
-      { date: yesterday, store: '6253', storeName: 'Store 6253', dish: 'Bento Chicken Lo Mein', amountSold: 14, unitType: 'Unit', netSales: 125.86, upc: '00022738800000', dishSystemId: '903ec8bc-2403-40a5-a8ae-3703c356d2eb', storeId: '6253' }
+      { date: today, store: '6006', storeName: 'Store 6006', dish: 'General Tso Chicken Bento', amountSold: 18, unitType: 'Unit(s)', netSales: 179.82, upc: '00024575600000', dishSystemId: 'c727a826-a4db-4a49-87d2-5c6615f44585', storeId: '6006' },
+      { date: today, store: '6006', storeName: 'Store 6006', dish: 'Shrimp Egg Roll', amountSold: 22, unitType: 'Unit(s)', netSales: 176.00, upc: '00024577200000', dishSystemId: 'f48bebe2-0e28-42f7-a1cc-1163022b2ee0', storeId: '6006' },
+      { date: today, store: '6061', storeName: 'Store 6061', dish: 'Sesame Chicken Bento', amountSold: 25, unitType: 'Unit(s)', netSales: 249.75, upc: '00024576100000', dishSystemId: '0aec557c-dad3-4cff-ba6c-fc6b1cb72c02', storeId: '6061' },
+      { date: today, store: '6061', storeName: 'Store 6061', dish: 'NON-TAIPEI DISH', amountSold: 140, unitType: 'Unit(s)', netSales: 1764.60, upc: '00023830700000', dishSystemId: '00000000-0000-4000-8000-000000000001', storeId: '6061' },
+      { date: yesterday, store: '6006', storeName: 'Store 6006', dish: 'General Tso Chicken Bento', amountSold: 21, unitType: 'Unit(s)', netSales: 209.79, upc: '00024575600000', dishSystemId: 'c727a826-a4db-4a49-87d2-5c6615f44585', storeId: '6006' },
+      { date: yesterday, store: '6253', storeName: 'Store 6253', dish: 'Bento Chicken Lo Mein', amountSold: 14, unitType: 'Unit(s)', netSales: 125.86, upc: '00022738800000', dishSystemId: '903ec8bc-2403-40a5-a8ae-3703c356d2eb', storeId: '6253' }
     ],
     waste: [
       { date: today, store: '6006', dish: 'Spring Roll (Veg)', removed: 2, qtyRemoved: 2, reason: 'Out of date' },
@@ -1882,7 +1882,7 @@ function renderFoodSafety() {
 // Sales rows are one store, dish and day each, from the retailer's weekly report. The panel
 // sums our dishes by day, store and dish for the chosen range, and sets them against what the
 // deliveries put on the shelf over the same days. A row's amount counts items unless its
-// unit type is Pounds; pounds are never added to units, and show only on their dish's line. The retailer's other Asian-deli lines,
+// unit type is Pound(s); pounds are never added to units, and show only on their dish's line. The retailer's other Asian-deli lines,
 // filed under the reserved NON-TAIPEI DISH, appear only as the denominator of one number:
 // our share of what the store rang up in that category.
 
@@ -1926,7 +1926,7 @@ function setSalesQuickRange(range) {
 }
 
 const salesNumber = n => (Number(n) || 0);
-const salesPounds = r => r.unitType === 'Pounds';
+const salesPounds = r => r.unitType === 'Pound(s)';
 const salesUnits = r => (salesPounds(r) ? 0 : salesNumber(r.amountSold));
 const salesAmount = n => salesNumber(n).toLocaleString('en-US', { maximumFractionDigits: 2 });
 const salesMoney = n => '$' + salesNumber(n).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -2161,7 +2161,7 @@ function salesImportRows(sheet) {
   });
   const out = Object.values(rows).map(row => ({
     date: row.date, storeId: row.storeId, upc: row.upc,
-    amountSold: Math.round(row.amountSold * 100) / 100, unitType: pounds[row.upc] ? 'Pounds' : 'Unit',
+    amountSold: Math.round(row.amountSold * 100) / 100, unitType: pounds[row.upc] ? 'Pound(s)' : 'Unit(s)',
     netSales: Math.round(row.netSales * 100) / 100
   })).sort((a, b) => (a.date + a.storeId + a.upc).localeCompare(b.date + b.storeId + b.upc));
   return { rows: out, kept: kept, skipped: skipped, bad: bad, reportNet: reportNet };

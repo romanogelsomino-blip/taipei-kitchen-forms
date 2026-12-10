@@ -4,6 +4,23 @@ The production and delivery logging system for Taipei Kitchen Bento — the read
 
 This system tracks every bento box from the moment it's cooked, through cooling, into the cold-chain delivery, and onto the shelf at each Giant location. The goal: a clean, traceable record that supports USDA / FSIS food safety compliance as the program grows.
 
+> [!CAUTION]
+> **IMPORTANT RELEASE INFO**
+>
+> Releases are made on GitHub, never from a terminal. Open a pull request from `dev` to
+> `prod` and merge it with a merge commit. Merging starts the production deploy, and once it
+> is green the workflow publishes the GitHub Release and its tag. Do not push `prod`, push a
+> tag, or publish a release by hand.
+>
+> Each release is the next minor version. Label the pull request `release:major` or
+> `release:patch` before merging to bump that part instead.
+>
+> To roll back, reset `prod` to the previous release tag and force-push; the workflow
+> redeploys the backend and republishes the site from that tree.
+>
+> Full steps, including what to check before and after, are in
+> [deployment/README.md](deployment/README.md).
+
 ---
 
 ## What's Here
@@ -124,8 +141,8 @@ The copies of `data/*.json` in git are seeds for local runs only; `node scripts/
 ## Sales data
 
 The Sales tab holds what the retailer's registers rang up, one row per store, UPC and day:
-the amount sold (net of returns, as the retailer's own totals are), its unit type (Unit, or
-Pounds for an item sold by weight) and net sales. Rows reach the backend at that grain, as
+the amount sold (net of returns, as the retailer's own totals are), its unit type (Unit(s), or
+Pound(s) for an item sold by weight) and net sales. Rows reach the backend at that grain, as
 `{ type: 'sales', rows: [...] }` keyed by the retailer's store number and UPC; the backend
 resolves the store's and dish's names and System IDs from the Reference sheet. A UPC no dish
 has is filed under the reserved `NON-TAIPEI DISH`. A store number the sheet does not have
@@ -242,20 +259,6 @@ copy everything else is populated from:
 
 Run `npm run env` before `npm run serve`, or the forms show "Not Configured".
 `npm run serve:demo` needs no config.
-
----
-
-## Releases
-
-Releases are made by hand on GitHub. Open a pull request from `dev` to `prod`, merge it with
-a merge commit, and publish a GitHub Release against `prod` once the deploy is green. Merging
-is what starts the production deploy, and publishing the release creates its tag.
-
-Never push `prod` from a terminal to release. To roll back, reset `prod` to the previous
-release tag and force-push; the workflow redeploys the backend and republishes the site from
-that tree.
-
-Full steps, including what to check before and after, are in `deployment/README.md`.
 
 ---
 

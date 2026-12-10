@@ -104,8 +104,9 @@ the forms are behind, and the next save or deploy publishes them.
 
 ## Releasing to production
 
-Releases are made by hand on GitHub, never by pushing `prod` from a terminal. A release is a
-pull request from `dev` to `prod`, merged there, then published as a GitHub Release.
+Releases are made on GitHub, never by pushing `prod` from a terminal. A release is a pull
+request from `dev` to `prod`, merged there; the workflow publishes the GitHub Release once
+the deploy is green.
 
 1. Confirm staging is healthy: `node scripts/admin-action.js staging ping` and
    `node scripts/admin-action.js staging mailStatus`, and open `/staging/dashboard/`.
@@ -114,20 +115,24 @@ pull request from `dev` to `prod`, merged there, then published as a GitHub Rele
    fails the deploy if a Script Property it pushes has no secret behind it.
 3. Open a pull request from `dev` to `prod`. No checks run on it: the workflow triggers on
    pushes to `dev` and `prod` and on manual dispatch, so a pull request produces no run.
-   Review the diff on its own merits.
+   Review the diff on its own merits. The release is the next minor version; label the pull
+   request `release:major` or `release:patch` before merging to bump that part instead.
 4. Merge it with a merge commit. This is the moment the production deploy starts. Squash and
    rebase are both wrong here, because `prod` is a record of what was released and its
    history should keep the shape of the branch it came from.
 5. Watch the run under Actions until the backend and site jobs are both green.
 6. Confirm production directly: `npm run prod:ping`, then load the live dashboard and one
    form.
-7. Publish a GitHub Release against `prod`, continuing the existing tag sequence. Creating
-   the release creates the tag, so do not also push one from a terminal. Auto-generated notes
-   list the merged commits; add a line for anything an operator must do by hand, such as
-   re-authorising the Apps Script project, since the commit titles will not say so.
+7. Open the GitHub Release the workflow's release job published for the deployed commit.
+   The job creates the tag, so do not publish a release by hand or push a tag from a
+   terminal. Its auto-generated notes list the merged commits; edit in a line for anything
+   an operator must do by hand, such as re-authorising the Apps Script project, since the
+   commit titles will not say so.
 
-A release tag records which commit went live. Publish it even when something outside the
-repository still needs attention, because the next rollback resets to it.
+A release tag records which commit went live, and the next rollback resets to it. The
+release job runs only after the backend and site jobs succeed, so a failed deploy publishes
+nothing until a re-run passes. A commit that already carries a tag is not released again:
+a re-run or a rollback publishes nothing.
 
 `prod` gains one merge commit per release that `dev` never has, so it reads as several
 commits ahead with identical content. The figure to watch is the other direction: `dev`

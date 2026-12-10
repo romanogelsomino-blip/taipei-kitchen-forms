@@ -4,8 +4,10 @@
   edit code in the Apps Script editor. Git is the source of truth, and CI deploys on a push
   to `dev` or `prod`. See `deployment/README.md`.
 - **Releases are made on GitHub, not from a terminal.** A production release is a pull
-  request from `dev` to `prod`, merged with a merge commit, then published as a GitHub
-  Release. Never propose pushing `prod` or a tag directly.
+  request from `dev` to `prod`, merged with a merge commit; CI then publishes the GitHub
+  Release and its tag, the next minor version unless the pull request is labelled
+  `release:major` or `release:patch`. Never propose pushing `prod` or a tag directly, or
+  publishing a release by hand.
 - **Production, then packaging, then delivery, then sales.** Food is cooked, loaded into
   coolers, delivered, then sold, so wherever these appear together — navigation, lists,
   data files, documentation, code — they come in that order.

@@ -130,8 +130,8 @@ function deliveriesSchema() {
  * One row per store, UPC and day of what the retailer's registers rang up, at that grain
  * when it arrives. Keyed by the retailer's store number and UPC; the store's and dish's
  * names and System IDs are resolved from the Reference sheet on import. Amount Sold is net
- * of returns, as the retailer's totals are, and Unit Type says what it counts: Unit for
- * items, Pounds for an item sold by weight. A row
+ * of returns, as the retailer's totals are, and Unit Type says what it counts: Unit(s) for
+ * items, Pound(s) for an item sold by weight. A row
  * with the same Date, Store ID and UPC is replaced on re-import, never duplicated.
  */
 function salesSchema() {
