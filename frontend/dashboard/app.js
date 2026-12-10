@@ -2309,7 +2309,7 @@ async function resolveViolation(v, ui) {
 // is one store, dish and day. Ranges work as on the other panels: filter what is loaded,
 // widen when asked. Every number on the panel comes from the same filtered rows.
 
-const SHRINK_ALERT_RATE = 10;   // percent; a rate above this reads as a problem
+const SHRINK_ALERT_RATE = 8;   // percent; a rate above this reads as a problem
 const SHRINK_STATE = {
   quickRange: 7,      // 'today', a number of days, 'all', or 'custom'
   customStart: '',
