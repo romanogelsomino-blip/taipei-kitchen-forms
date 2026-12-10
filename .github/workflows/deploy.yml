@@ -389,3 +389,49 @@ jobs:
     needs: backend
     uses: ./.github/workflows/site.yml
     secrets: inherit
+
+  # ───────────────────────────────────────────────────────────────────────────────
+  # Publishes the GitHub Release for the commit that went live, which creates its tag.
+  # Production only, and only after both halves have deployed. A commit that already
+  # carries a tag is left alone, so a re-run or a rollback publishes nothing.
+  release:
+    name: Release
+    needs: [backend, frontend]
+    if: github.ref_name == 'prod'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # all tags: the last version, and whether this commit has one
+
+      # The next minor version, or the next major or patch version when the pull request
+      # that produced this commit carries the release:major or release:patch label.
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          SHA=$(git rev-parse HEAD)
+          TAGGED=$(git tag --points-at "$SHA" | paste -sd, -)
+          if [ -n "$TAGGED" ]; then
+            echo "already released as $TAGGED; nothing to publish"
+            exit 0
+          fi
+          LAST=$(git tag --list | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | sort -V | tail -n 1 || true)
+          [ -n "$LAST" ] || { echo "::error::no vX.Y.Z tag to continue from."; exit 1; }
+          LABELS=$(gh api "repos/$GITHUB_REPOSITORY/pulls?state=closed&base=prod&sort=updated&direction=desc&per_page=30" \
+            --jq ".[] | select(.merge_commit_sha == \"$SHA\") | .labels[].name")
+          MAJOR=$(grep -cx 'release:major' <<<"$LABELS" || true)
+          PATCH=$(grep -cx 'release:patch' <<<"$LABELS" || true)
+          [ "$MAJOR" -eq 0 ] || [ "$PATCH" -eq 0 ] \
+            || { echo "::error::the pull request carries both release:major and release:patch; remove one and re-run."; exit 1; }
+          IFS=. read -r X Y Z <<<"${LAST#v}"
+          if [ "$MAJOR" -gt 0 ]; then NEXT="v$((X + 1)).0.0"
+          elif [ "$PATCH" -gt 0 ]; then NEXT="v$X.$Y.$((Z + 1))"
+          else NEXT="v$X.$((Y + 1)).0"
+          fi
+          gh release create "$NEXT" --target "$SHA" --title "$NEXT" --generate-notes --notes-start-tag "$LAST"
+          echo "### Released $NEXT (previous: $LAST)" >> "$GITHUB_STEP_SUMMARY"
