@@ -712,6 +712,7 @@ select option {
 }
 .shrink-charts .section-card { margin-bottom: 0; min-width: 0; }
 .shrink-chart { height: 260px; position: relative; }
+.data-table th.sortable { cursor: pointer; user-select: none; white-space: nowrap; }
 
 /* Filter Controls */
 .filter-controls {

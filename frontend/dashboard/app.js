@@ -2320,7 +2320,8 @@ const SHRINK_STATE = {
   rows: [],           // filtered rows that loaded or removed something, newest first
   page: 1,
   perPage: 25,
-  charts: {}
+  charts: {},
+  sort: {}            // table container id -> { key, desc }, the column each summary table is sorted by
 };
 
 const shrinkCount = n => parseInt(n, 10) || 0;
@@ -2422,7 +2423,8 @@ function updateShrink() {
 
   const byStore = shrinkTotalsBy(state.rows, r => r.storeKey, r => r.store);
   updateShrinkMetrics(byStore);
-  updateShrinkCharts(byStore);
+  updateShrinkCharts();
+  displayShrinkByStore(byStore);
   displayShrinkTable();
 }
 
@@ -2464,11 +2466,10 @@ function updateShrinkMetrics(byStore) {
   });
 }
 
-function updateShrinkCharts(byStore) {
+function updateShrinkCharts() {
   Object.values(SHRINK_STATE.charts).forEach(chart => chart.destroy());
   const rows = SHRINK_STATE.rows;
   const red = { backgroundColor: 'rgba(239, 68, 68, 0.7)', borderColor: '#DC2626', borderWidth: 1 };
-  const green = { backgroundColor: 'rgba(34, 197, 94, 0.7)', borderColor: '#16A34A', borderWidth: 1 };
   const rateOf = g => (shrinkRate(g.shrink, g.loaded) || 0).toFixed(2);
   const chart = (id, type, data, options) => new Chart(document.getElementById(id), {
     type, data, options: Object.assign({ responsive: true, maintainAspectRatio: false }, options)
@@ -2476,15 +2477,11 @@ function updateShrinkCharts(byStore) {
   const axis = text => ({ beginAtZero: true, title: { display: true, text } });
   const noLegend = { legend: { display: false } };
 
-  const storeNames = byStore.map(s => s.name);
   const byWeek = shrinkTotalsBy(rows, r => shrinkWeekOf(r.date), r => shrinkWeekOf(r.date)).sort((a, b) => a.name.localeCompare(b.name));
   const topDishes = shrinkTotalsBy(rows, r => r.dishKey, r => r.dish).filter(d => d.shrink > 0).sort((a, b) => b.shrink - a.shrink).slice(0, 10);
   const byReason = shrinkTotalsBy(rows.filter(r => r.shrink > 0), r => r.reason || 'Unspecified', r => r.reason || 'Unspecified').sort((a, b) => b.shrink - a.shrink);
 
   SHRINK_STATE.charts = {
-    byStore: chart('chart-shrink-by-store', 'bar',
-      { labels: storeNames, datasets: [Object.assign({ label: 'Shrink Rate %', data: byStore.map(rateOf) }, red)] },
-      { plugins: noLegend, scales: { y: axis('Shrink Rate %') } }),
     trend: chart('chart-shrink-trend', 'line',
       { labels: byWeek.map(w => 'Week of ' + localDate(w.name).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })),
         datasets: [{ label: 'Shrink Rate %', data: byWeek.map(rateOf), borderColor: '#DC2626', backgroundColor: 'rgba(239, 68, 68, 0.1)', tension: 0.3, fill: true }] },
@@ -2492,16 +2489,66 @@ function updateShrinkCharts(byStore) {
     byDish: chart('chart-shrink-by-dish', 'bar',
       { labels: topDishes.map(d => d.name), datasets: [Object.assign({ label: 'Items Shrunk', data: topDishes.map(d => d.shrink) }, red)] },
       { indexAxis: 'y', plugins: noLegend, scales: { x: axis('Items') } }),
-    loadedVsShrink: chart('chart-loaded-vs-shrink', 'bar',
-      { labels: storeNames, datasets: [
-        Object.assign({ label: 'Loaded', data: byStore.map(s => s.loaded) }, green),
-        Object.assign({ label: 'Shrink', data: byStore.map(s => s.shrink) }, red)
-      ] },
-      { plugins: { legend: { display: true, position: 'top' } }, scales: { y: axis('Items') } }),
     byReason: chart('chart-shrink-by-reason', 'doughnut',
       { labels: byReason.map(r => r.name), datasets: [{ data: byReason.map(r => r.shrink), backgroundColor: ['#DC2626', '#EA580C', '#CA8A04', '#65A30D', '#0891B2', '#7C3AED', '#9B9B9B'], borderWidth: 1 }] },
       { plugins: { legend: { display: true, position: 'right' } } })
   };
+}
+
+/**
+ * A summary table whose headers sort it. A column is { key, label, text(row), value(row),
+ * loss?(row) }: `value` is what it sorts on, and a null value sorts last either way. The
+ * sorted column is remembered per container, so a refresh keeps it.
+ */
+function shrinkSortableTable(containerId, columns, rows, initial, empty) {
+  const container = document.getElementById(containerId);
+  container.textContent = '';
+  if (!rows.length) {
+    container.appendChild(makeEl('p', 'hint', empty));
+    return;
+  }
+  const sort = SHRINK_STATE.sort[containerId] || (SHRINK_STATE.sort[containerId] = Object.assign({}, initial));
+  const column = columns.find(c => c.key === sort.key) || columns[0];
+  const sorted = rows.slice().sort((a, b) => {
+    const x = column.value(a);
+    const y = column.value(b);
+    if (x === null || y === null) return (x === null) - (y === null);
+    const order = typeof x === 'string' ? x.localeCompare(y) : x - y;
+    return sort.desc ? -order : order;
+  });
+
+  const table = makeEl('table', 'data-table');
+  const thead = makeEl('thead');
+  const headRow = makeEl('tr');
+  columns.forEach(c => {
+    const th = makeEl('th', 'sortable', c.label + (c.key === column.key ? (sort.desc ? ' ▼' : ' ▲') : ''));
+    th.onclick = () => {
+      const numeric = typeof c.value(rows[0]) !== 'string';
+      SHRINK_STATE.sort[containerId] = { key: c.key, desc: c.key === column.key ? !sort.desc : numeric };   // a number starts highest first
+      shrinkSortableTable(containerId, columns, rows, initial, empty);
+    };
+    headRow.appendChild(th);
+  });
+  thead.appendChild(headRow);
+  table.appendChild(thead);
+  const tbody = makeEl('tbody');
+  sorted.forEach(row => {
+    const tr = makeEl('tr');
+    columns.forEach(c => tr.appendChild(makeEl('td', c.loss && c.loss(row) ? 'loss' : '', c.text(row))));
+    tbody.appendChild(tr);
+  });
+  table.appendChild(tbody);
+  container.appendChild(table);
+}
+
+function displayShrinkByStore(byStore) {
+  const rateOf = s => shrinkRate(s.shrink, s.loaded);
+  shrinkSortableTable('shrink-by-store', [
+    { key: 'store', label: 'Store', text: s => s.name, value: s => s.name },
+    { key: 'loaded', label: 'Loaded', text: s => s.loaded.toLocaleString(), value: s => s.loaded },
+    { key: 'shrink', label: 'Shrink', text: s => s.shrink.toLocaleString(), value: s => s.shrink, loss: s => s.shrink > 0 },
+    { key: 'rate', label: 'Shrink Rate', text: s => shrinkPercent(rateOf(s)), value: rateOf, loss: s => rateOf(s) !== null && rateOf(s) > SHRINK_ALERT_RATE }
+  ], byStore, { key: 'rate', desc: true }, 'No shrink records match the current filters');
 }
 
 function displayShrinkTable() {

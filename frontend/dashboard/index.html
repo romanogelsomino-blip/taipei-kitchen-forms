@@ -519,10 +519,6 @@
 
       <div class="shrink-charts">
         <div class="section-card">
-          <h2 class="section-title">Shrink Rate by Store</h2>
-          <div class="shrink-chart"><canvas id="chart-shrink-by-store"></canvas></div>
-        </div>
-        <div class="section-card">
           <h2 class="section-title">Shrink Rate per Week</h2>
           <div class="shrink-chart"><canvas id="chart-shrink-trend"></canvas></div>
         </div>
@@ -531,13 +527,15 @@
           <div class="shrink-chart"><canvas id="chart-shrink-by-dish"></canvas></div>
         </div>
         <div class="section-card">
-          <h2 class="section-title">Loaded vs Shrink by Store</h2>
-          <div class="shrink-chart"><canvas id="chart-loaded-vs-shrink"></canvas></div>
-        </div>
-        <div class="section-card">
           <h2 class="section-title">Shrink by Removal Reason</h2>
           <div class="shrink-chart"><canvas id="chart-shrink-by-reason"></canvas></div>
         </div>
+      </div>
+
+      <div class="section-card" style="margin-bottom:20px;">
+        <h2 class="section-title">By Store</h2>
+        <p class="hint" style="margin:-8px 0 12px;">Click a column to sort by it.</p>
+        <div id="shrink-by-store"><div class="loading">Loading...</div></div>
       </div>
 
       <!-- Advanced Filters -->
