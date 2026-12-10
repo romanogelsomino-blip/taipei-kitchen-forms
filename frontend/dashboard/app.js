@@ -2305,9 +2305,14 @@ async function resolveViolation(v, ui) {
 // ═══════════════════════════════════════════════════════════════════════════
 // Shrink panel
 // ═══════════════════════════════════════════════════════════════════════════
-// Shrink is what a delivery pulled off the shelf, set against what it put on. A delivery row
-// is one store, dish and day. Ranges work as on the other panels: filter what is loaded,
-// widen when asked. Every number on the panel comes from the same filtered rows.
+// Where product is lost between the kitchen and the register. Three sources feed one list of
+// facts, each a date, store, dish and counts: production rows (cooked, discarded at the
+// kitchen; no store), delivery rows (delivered to the shelf, removed from it) and our dishes'
+// sales rows (sold). Every number on the panel is a sum over the same filtered facts.
+//
+// Unaccounted is an estimate: delivered less removed and sold. A store's deliveries count
+// toward it only between the first and last day its sales rows cover in the range, and a
+// dish sold by weight never does, since pounds cannot be set against items.
 
 const SHRINK_ALERT_RATE = 8;   // percent; a rate above this reads as a problem
 const SHRINK_STATE = {
@@ -2317,19 +2322,34 @@ const SHRINK_STATE = {
   store: '',          // store key, '' for all
   dish: '',           // dish key, '' for all
   search: '',
-  rows: [],           // filtered rows that loaded or removed something, newest first
+  facts: [],          // every filtered fact, from all three sources
+  rows: [],           // the delivery facts among them, newest first: the records table
   page: 1,
   perPage: 25,
   charts: {},
   sort: {}            // table container id -> { key, desc }, the column each summary table is sorted by
 };
+const SHRINK_COUNTS = ['cooked', 'discarded', 'delivered', 'removed', 'sold', 'net'];   // what a fact carries and a group sums
 
 const shrinkCount = n => parseInt(n, 10) || 0;
-const shrinkRate = (shrink, loaded) => (loaded > 0 ? shrink / loaded * 100 : null);
+const shrinkRate = (part, whole) => (whole > 0 ? part / whole * 100 : null);
 const shrinkPercent = rate => (rate === null ? '—' : rate.toFixed(1) + '%');
-const shrinkStoreKey = d => String(d.storeSystemId || d.storeId || d.store || '');
-const shrinkDishKey = d => String(d.dishSystemId || d.dish || '');
+const shrinkNumber = n => (n === null ? '—' : n.toLocaleString());
+const shrinkStoreKey = row => { const store = storeOf(row); return String(store ? store.key : (row.storeSystemId || row.storeId || row.store || '')); };
+const SHRINK_DISH_IDS = { reference: null, byName: new Map() };   // dish name -> System ID, rebuilt when the reference lists change
+
+/** A row's dish: its System ID, else the id the list has for the name it carries, else that name. */
+function shrinkDishKey(row) {
+  if (row.dishSystemId) return String(row.dishSystemId);
+  if (SHRINK_DISH_IDS.reference !== DATA.reference) {
+    SHRINK_DISH_IDS.reference = DATA.reference;
+    SHRINK_DISH_IDS.byName = new Map(((DATA.reference && DATA.reference.dishes) || []).map(dish => [String(dish.name), String(dish.id)]));
+  }
+  const name = String(row.dish || '');
+  return SHRINK_DISH_IDS.byName.get(name) || name;
+}
 const shrinkWeekOf = iso => addDaysISO(iso, -((localDate(iso).getDay() + 6) % 7));   // the Monday of the date's week
+const shrinkUnaccounted = group => (group.covered ? group.net : null);
 
 function renderShrink() {
   populateShrinkFilters();
@@ -2402,61 +2422,85 @@ function updateShrink() {
   else if (state.quickRange === 'all') ensureWindow(earliestWindowFrom());
   else from = addDaysISO(today, -state.quickRange);
   if (from) ensureWindow(from);
+  const inRange = row => { const date = normalizeDate(row.date); return (!from || date >= from) && (!to || date <= to); };
 
-  state.rows = DATA.deliveries
-    .map(d => ({
-      date: normalizeDate(d.date),
-      storeKey: shrinkStoreKey(d),
-      store: storeNameOf(d) || 'Unknown',
-      dishKey: shrinkDishKey(d),
-      dish: String(d.dish || 'Unknown'),
-      loaded: shrinkCount(d.added || d.qtyAdded),   // qtyAdded is what the demo rows carry
-      shrink: shrinkCount(d.removed),
-      reason: String(d.reason || '').trim()
-    }))
-    .filter(r => (r.loaded > 0 || r.shrink > 0)
-      && (!from || r.date >= from) && (!to || r.date <= to)
-      && (!state.store || r.storeKey === state.store)
-      && (!state.dish || r.dishKey === state.dish)
-      && (!state.search || [r.date, r.store, r.dish, r.reason].some(text => text.toLowerCase().includes(state.search))))
+  // The days each store's sales rows cover in the range, the retailer's other lines included:
+  // a row of any kind shows the report reached that store and day.
+  const sales = (DATA.sales || []).filter(inRange);
+  const covered = {};
+  sales.forEach(r => {
+    const key = shrinkStoreKey(r);
+    const date = normalizeDate(r.date);
+    const span = covered[key] || (covered[key] = { from: date, to: date });
+    if (date < span.from) span.from = date;
+    if (date > span.to) span.to = date;
+  });
+  const byWeight = new Set((DATA.sales || []).filter(salesPounds).map(shrinkDishKey));
+  const reconciles = fact => { const span = covered[fact.storeKey]; return !!span && !byWeight.has(fact.dishKey) && fact.date >= span.from && fact.date <= span.to; };
+
+  const fact = (row, store, counts) => Object.assign(
+    { date: normalizeDate(row.date), storeKey: store ? shrinkStoreKey(row) : '', store: store ? (storeNameOf(row) || 'Unknown') : '',
+      dishKey: shrinkDishKey(row), dish: String(row.dish || 'Unknown'), reason: '', source: '',
+      cooked: 0, discarded: 0, delivered: 0, removed: 0, sold: 0, net: 0, covered: false },
+    counts);
+  const production = state.store ? [] : (DATA.production || []).filter(inRange)   // a batch belongs to a kitchen, not a store
+    .map(p => fact(p, false, { source: 'production', cooked: shrinkCount(p.qtyProduced), discarded: shrinkCount(p.qtyDiscarded) }));
+  const deliveries = DATA.deliveries.filter(inRange).map(d => {
+    const f = fact(d, true, { source: 'delivery', delivered: shrinkCount(d.added || d.qtyAdded), removed: shrinkCount(d.removed), reason: String(d.reason || '').trim() });   // qtyAdded is what the demo rows carry
+    if (reconciles(f)) { f.covered = true; f.net = f.delivered - f.removed; }
+    return f;
+  });
+  const sold = sales.filter(r => r.dishSystemId !== SALES_CATCHALL_ID).map(r => {
+    const f = fact(r, true, { source: 'sales', sold: salesUnits(r) });
+    if (reconciles(f)) { f.covered = true; f.net = -f.sold; }
+    return f;
+  });
+
+  state.facts = production.concat(deliveries, sold).filter(f =>
+    (!state.store || f.storeKey === state.store)
+    && (!state.dish || f.dishKey === state.dish)
+    && (!state.search || [f.date, f.store, f.dish, f.reason].some(text => text.toLowerCase().includes(state.search))));
+  state.rows = state.facts
+    .filter(f => f.source === 'delivery' && (f.delivered > 0 || f.removed > 0))
     .sort((a, b) => b.date.localeCompare(a.date));
 
-  const byStore = shrinkTotalsBy(state.rows, r => r.storeKey, r => r.store);
-  updateShrinkMetrics(byStore);
+  updateShrinkMetrics();
   updateShrinkCharts();
-  displayShrinkByStore(byStore);
+  displayShrinkByStore();
+  displayShrinkByDish();
   displayShrinkTable();
 }
 
-/** Loaded and shrink summed per group, as `{ name, loaded, shrink }` in first-seen order. */
-function shrinkTotalsBy(rows, keyOf, nameOf) {
+/** Facts summed per group, as `{ name, <each count>, covered }` in first-seen order. */
+function shrinkTotalsBy(facts, keyOf, nameOf) {
   const groups = new Map();
-  rows.forEach(r => {
-    const key = keyOf(r);
-    if (!groups.has(key)) groups.set(key, { name: nameOf(r), loaded: 0, shrink: 0 });
+  facts.forEach(f => {
+    const key = keyOf(f);
+    if (!groups.has(key)) groups.set(key, Object.assign({ name: nameOf(f), covered: false }, ...SHRINK_COUNTS.map(count => ({ [count]: 0 }))));
     const group = groups.get(key);
-    group.loaded += r.loaded;
-    group.shrink += r.shrink;
+    SHRINK_COUNTS.forEach(count => { group[count] += f[count]; });
+    group.covered = group.covered || f.covered;
   });
   return Array.from(groups.values());
 }
 
-function updateShrinkMetrics(byStore) {
-  const loaded = SHRINK_STATE.rows.reduce((sum, r) => sum + r.loaded, 0);
-  const shrink = SHRINK_STATE.rows.reduce((sum, r) => sum + r.shrink, 0);
-  const rate = shrinkRate(shrink, loaded);
-  const worst = byStore
-    .map(s => ({ name: s.name, rate: shrinkRate(s.shrink, s.loaded) }))
-    .filter(s => s.rate !== null && s.rate > 0)
-    .sort((a, b) => b.rate - a.rate)[0];
+function updateShrinkMetrics() {
+  const total = shrinkTotalsBy(SHRINK_STATE.facts, () => 'all', () => 'all')[0]
+    || Object.assign({ covered: false }, ...SHRINK_COUNTS.map(count => ({ [count]: 0 })));
+  const byStore = !!SHRINK_STATE.store;
+  const rate = shrinkRate(total.removed, total.delivered);
+  const unaccounted = shrinkUnaccounted(total);
 
   const grid = document.getElementById('shrink-metrics');
   grid.textContent = '';
   [
-    ['Items Loaded', loaded.toLocaleString(), 'Put on the shelf by deliveries', false],
-    ['Items Shrunk', shrink.toLocaleString(), 'Pulled off the shelf by deliveries', false],
-    ['Shrink Rate', shrinkPercent(rate), 'Shrunk as a share of loaded', rate !== null && rate > SHRINK_ALERT_RATE],
-    ['Highest Shrink Store', worst ? worst.name : '—', worst ? shrinkPercent(worst.rate) + ' of what it was loaded' : 'No shrink in this range', false]
+    ['Cooked', byStore ? '—' : total.cooked.toLocaleString(),
+      byStore ? 'A batch belongs to a kitchen, not a store' : total.discarded.toLocaleString() + ' discarded at the kitchen (' + shrinkPercent(shrinkRate(total.discarded, total.cooked)) + ')', false],
+    ['Delivered', total.delivered.toLocaleString(), 'Put on the shelf by deliveries', false],
+    ['Removed at Store', total.removed.toLocaleString(), 'Pulled off the shelf by deliveries', false],
+    ['Shrink Rate', shrinkPercent(rate), 'Removed as a share of delivered', rate !== null && rate > SHRINK_ALERT_RATE],
+    ['Sold', total.covered ? total.sold.toLocaleString() : '—', total.covered ? 'Items rung up, from the sales reports' : 'No sales report covers this range', false],
+    ['Unaccounted', shrinkNumber(unaccounted), 'Estimate: delivered less removed and sold', false]
   ].forEach(([label, value, sub, alert]) => {
     const card = makeEl('div', 'metric-card' + (alert ? ' alert' : ''));
     card.appendChild(makeEl('div', 'metric-label', label));
@@ -2470,7 +2514,7 @@ function updateShrinkCharts() {
   Object.values(SHRINK_STATE.charts).forEach(chart => chart.destroy());
   const rows = SHRINK_STATE.rows;
   const red = { backgroundColor: 'rgba(239, 68, 68, 0.7)', borderColor: '#DC2626', borderWidth: 1 };
-  const rateOf = g => (shrinkRate(g.shrink, g.loaded) || 0).toFixed(2);
+  const rateOf = g => (shrinkRate(g.removed, g.delivered) || 0).toFixed(2);
   const chart = (id, type, data, options) => new Chart(document.getElementById(id), {
     type, data, options: Object.assign({ responsive: true, maintainAspectRatio: false }, options)
   });
@@ -2478,8 +2522,8 @@ function updateShrinkCharts() {
   const noLegend = { legend: { display: false } };
 
   const byWeek = shrinkTotalsBy(rows, r => shrinkWeekOf(r.date), r => shrinkWeekOf(r.date)).sort((a, b) => a.name.localeCompare(b.name));
-  const topDishes = shrinkTotalsBy(rows, r => r.dishKey, r => r.dish).filter(d => d.shrink > 0).sort((a, b) => b.shrink - a.shrink).slice(0, 10);
-  const byReason = shrinkTotalsBy(rows.filter(r => r.shrink > 0), r => r.reason || 'Unspecified', r => r.reason || 'Unspecified').sort((a, b) => b.shrink - a.shrink);
+  const topDishes = shrinkTotalsBy(rows, r => r.dishKey, r => r.dish).filter(d => d.removed > 0).sort((a, b) => b.removed - a.removed).slice(0, 10);
+  const byReason = shrinkTotalsBy(rows.filter(r => r.removed > 0), r => r.reason || 'Unspecified', r => r.reason || 'Unspecified').sort((a, b) => b.removed - a.removed);
 
   SHRINK_STATE.charts = {
     trend: chart('chart-shrink-trend', 'line',
@@ -2487,10 +2531,10 @@ function updateShrinkCharts() {
         datasets: [{ label: 'Shrink Rate %', data: byWeek.map(rateOf), borderColor: '#DC2626', backgroundColor: 'rgba(239, 68, 68, 0.1)', tension: 0.3, fill: true }] },
       { plugins: noLegend, scales: { y: axis('Shrink Rate %') } }),
     byDish: chart('chart-shrink-by-dish', 'bar',
-      { labels: topDishes.map(d => d.name), datasets: [Object.assign({ label: 'Items Shrunk', data: topDishes.map(d => d.shrink) }, red)] },
+      { labels: topDishes.map(d => d.name), datasets: [Object.assign({ label: 'Items Removed', data: topDishes.map(d => d.removed) }, red)] },
       { indexAxis: 'y', plugins: noLegend, scales: { x: axis('Items') } }),
     byReason: chart('chart-shrink-by-reason', 'doughnut',
-      { labels: byReason.map(r => r.name), datasets: [{ data: byReason.map(r => r.shrink), backgroundColor: ['#DC2626', '#EA580C', '#CA8A04', '#65A30D', '#0891B2', '#7C3AED', '#9B9B9B'], borderWidth: 1 }] },
+      { labels: byReason.map(r => r.name), datasets: [{ data: byReason.map(r => r.removed), backgroundColor: ['#DC2626', '#EA580C', '#CA8A04', '#65A30D', '#0891B2', '#7C3AED', '#9B9B9B'], borderWidth: 1 }] },
       { plugins: { legend: { display: true, position: 'right' } } })
   };
 }
@@ -2541,14 +2585,35 @@ function shrinkSortableTable(containerId, columns, rows, initial, empty) {
   container.appendChild(table);
 }
 
-function displayShrinkByStore(byStore) {
-  const rateOf = s => shrinkRate(s.shrink, s.loaded);
-  shrinkSortableTable('shrink-by-store', [
-    { key: 'store', label: 'Store', text: s => s.name, value: s => s.name },
-    { key: 'loaded', label: 'Loaded', text: s => s.loaded.toLocaleString(), value: s => s.loaded },
-    { key: 'shrink', label: 'Shrink', text: s => s.shrink.toLocaleString(), value: s => s.shrink, loss: s => s.shrink > 0 },
-    { key: 'rate', label: 'Shrink Rate', text: s => shrinkPercent(rateOf(s)), value: rateOf, loss: s => rateOf(s) !== null && rateOf(s) > SHRINK_ALERT_RATE }
-  ], byStore, { key: 'rate', desc: true }, 'No shrink records match the current filters');
+/** The columns the two summary tables share, from delivered to unaccounted. */
+function shrinkShelfColumns() {
+  const rateOf = g => shrinkRate(g.removed, g.delivered);
+  return [
+    { key: 'delivered', label: 'Delivered', text: g => g.delivered.toLocaleString(), value: g => g.delivered },
+    { key: 'removed', label: 'Removed', text: g => g.removed.toLocaleString(), value: g => g.removed, loss: g => g.removed > 0 },
+    { key: 'rate', label: 'Shrink Rate', text: g => shrinkPercent(rateOf(g)), value: rateOf, loss: g => rateOf(g) !== null && rateOf(g) > SHRINK_ALERT_RATE },
+    { key: 'sold', label: 'Sold', text: g => (g.covered ? g.sold.toLocaleString() : '—'), value: g => (g.covered ? g.sold : null) },
+    { key: 'unaccounted', label: 'Unaccounted', text: g => shrinkNumber(shrinkUnaccounted(g)), value: shrinkUnaccounted }
+  ];
+}
+
+function displayShrinkByStore() {
+  const stores = shrinkTotalsBy(SHRINK_STATE.facts.filter(f => f.source !== 'production'), f => f.storeKey, f => f.store);
+  shrinkSortableTable('shrink-by-store',
+    [{ key: 'store', label: 'Store', text: g => g.name, value: g => g.name }].concat(shrinkShelfColumns()),
+    stores, { key: 'rate', desc: true }, 'Nothing delivered or sold matches the current filters');
+}
+
+function displayShrinkByDish() {
+  const kitchen = !SHRINK_STATE.store;   // with a store chosen there is no production to show
+  const dishes = shrinkTotalsBy(SHRINK_STATE.facts, f => f.dishKey, f => f.dish);
+  shrinkSortableTable('shrink-by-dish',
+    [
+      { key: 'dish', label: 'Dish', text: g => g.name, value: g => g.name },
+      { key: 'cooked', label: 'Cooked', text: g => (kitchen ? g.cooked.toLocaleString() : '—'), value: g => (kitchen ? g.cooked : null) },
+      { key: 'discarded', label: 'Discarded at Kitchen', text: g => (kitchen ? g.discarded.toLocaleString() : '—'), value: g => (kitchen ? g.discarded : null), loss: g => kitchen && g.discarded > 0 }
+    ].concat(shrinkShelfColumns()),
+    dishes, { key: 'removed', desc: true }, 'Nothing cooked, delivered or sold matches the current filters');
 }
 
 function displayShrinkTable() {
@@ -2571,18 +2636,18 @@ function displayShrinkTable() {
   const table = makeEl('table', 'data-table');
   const thead = makeEl('thead');
   const headRow = makeEl('tr');
-  ['Date', 'Store', 'Dish', 'Loaded', 'Shrink', 'Shrink Rate', 'Reason'].forEach(h => headRow.appendChild(makeEl('th', '', h)));
+  ['Date', 'Store', 'Dish', 'Delivered', 'Removed', 'Shrink Rate', 'Reason'].forEach(h => headRow.appendChild(makeEl('th', '', h)));
   thead.appendChild(headRow);
   table.appendChild(thead);
   const tbody = makeEl('tbody');
   rows.slice(start, start + SHRINK_STATE.perPage).forEach(r => {
-    const rate = shrinkRate(r.shrink, r.loaded);
+    const rate = shrinkRate(r.removed, r.delivered);
     const tr = makeEl('tr');
     tr.appendChild(makeEl('td', '', r.date));
     tr.appendChild(makeEl('td', '', r.store));
     tr.appendChild(makeEl('td', '', r.dish));
-    tr.appendChild(makeEl('td', '', String(r.loaded)));
-    tr.appendChild(makeEl('td', r.shrink > 0 ? 'loss' : '', String(r.shrink)));
+    tr.appendChild(makeEl('td', '', String(r.delivered)));
+    tr.appendChild(makeEl('td', r.removed > 0 ? 'loss' : '', String(r.removed)));
     tr.appendChild(makeEl('td', rate !== null && rate > SHRINK_ALERT_RATE ? 'loss' : '', shrinkPercent(rate)));
     tr.appendChild(makeEl('td', '', r.reason));
     tbody.appendChild(tr);
@@ -2599,15 +2664,15 @@ function shrinkPage(delta) {
   displayShrinkTable();
 }
 
-/** The records on the panel, every page of them, as a CSV download. */
+/** The delivery records on the panel, every page of them, as a CSV download. */
 function exportShrinkToCSV() {
   const rows = SHRINK_STATE.rows;
   if (!rows.length) return;
   const quote = text => '"' + String(text).replace(/"/g, '""') + '"';
-  const lines = [['Date', 'Store', 'Dish', 'Loaded', 'Shrink', 'Shrink Rate %', 'Reason'].join(',')];
+  const lines = [['Date', 'Store', 'Dish', 'Delivered', 'Removed', 'Shrink Rate %', 'Reason'].join(',')];
   rows.forEach(r => {
-    const rate = shrinkRate(r.shrink, r.loaded);
-    lines.push([r.date, quote(r.store), quote(r.dish), r.loaded, r.shrink, rate === null ? '' : rate.toFixed(2), quote(r.reason)].join(','));
+    const rate = shrinkRate(r.removed, r.delivered);
+    lines.push([r.date, quote(r.store), quote(r.dish), r.delivered, r.removed, rate === null ? '' : rate.toFixed(2), quote(r.reason)].join(','));
   });
 
   const link = document.createElement('a');

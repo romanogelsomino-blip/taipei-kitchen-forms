@@ -76,7 +76,8 @@ The pages live in `frontend/`, their scripts and stylesheet in `frontend/forms/`
    looking at the tab, and has a Refresh button for the moment that is not soon enough.
 3. Real-time metrics display: production batches, deliveries today, HACCP violations, waste.
 4. Interactive filters by date range, driver, store, dish.
-5. Waste analysis with charts showing patterns by store and reason.
+5. Shrink analysis by store, dish and reason: what the kitchen discarded, what deliveries
+   removed from the shelf, and what is unaccounted for against the imported sales.
 6. Weekly food safety summary suitable for regulator/corporate review.
 
 ### Running locally

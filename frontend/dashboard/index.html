@@ -497,7 +497,7 @@
 
     <section id="panel-shrink" class="panel">
       <h1 class="panel-title">Shrink</h1>
-      <p class="panel-subtitle">What deliveries pulled off the shelf against what they put on it, by store, dish and day</p>
+      <p class="panel-subtitle">Where product is lost between the kitchen and the register: discarded at the kitchen, removed at the store, or unaccounted for against sales</p>
 
       <!-- Quick Date Presets -->
       <div style="margin-bottom:16px;display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
@@ -534,8 +534,14 @@
 
       <div class="section-card" style="margin-bottom:20px;">
         <h2 class="section-title">By Store</h2>
-        <p class="hint" style="margin:-8px 0 12px;">Click a column to sort by it.</p>
+        <p class="hint" style="margin:-8px 0 12px;">Unaccounted is an estimate: delivered less removed and sold, counted only on the days a sales report covers for the store, and never for a dish sold by weight. A negative number means stock already on the shelf was sold. Click a column to sort by it.</p>
         <div id="shrink-by-store"><div class="loading">Loading...</div></div>
+      </div>
+
+      <div class="section-card" style="margin-bottom:20px;">
+        <h2 class="section-title">By Dish</h2>
+        <p class="hint" style="margin:-8px 0 12px;">Cooked and discarded come from the production log, which is kept by kitchen, so they are blank while a store is chosen.</p>
+        <div id="shrink-by-dish"><div class="loading">Loading...</div></div>
       </div>
 
       <!-- Advanced Filters -->
