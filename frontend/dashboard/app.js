@@ -2328,6 +2328,7 @@ const shrinkRate = (shrink, loaded) => (loaded > 0 ? shrink / loaded * 100 : nul
 const shrinkPercent = rate => (rate === null ? '—' : rate.toFixed(1) + '%');
 const shrinkStoreKey = d => String(d.storeSystemId || d.storeId || d.store || '');
 const shrinkDishKey = d => String(d.dishSystemId || d.dish || '');
+const shrinkWeekOf = iso => addDaysISO(iso, -((localDate(iso).getDay() + 6) % 7));   // the Monday of the date's week
 
 function renderShrink() {
   populateShrinkFilters();
@@ -2476,7 +2477,7 @@ function updateShrinkCharts(byStore) {
   const noLegend = { legend: { display: false } };
 
   const storeNames = byStore.map(s => s.name);
-  const byDate = shrinkTotalsBy(rows, r => r.date, r => r.date).sort((a, b) => a.name.localeCompare(b.name));
+  const byWeek = shrinkTotalsBy(rows, r => shrinkWeekOf(r.date), r => shrinkWeekOf(r.date)).sort((a, b) => a.name.localeCompare(b.name));
   const topDishes = shrinkTotalsBy(rows, r => r.dishKey, r => r.dish).filter(d => d.shrink > 0).sort((a, b) => b.shrink - a.shrink).slice(0, 10);
   const byReason = shrinkTotalsBy(rows.filter(r => r.shrink > 0), r => r.reason || 'Unspecified', r => r.reason || 'Unspecified').sort((a, b) => b.shrink - a.shrink);
 
@@ -2485,8 +2486,8 @@ function updateShrinkCharts(byStore) {
       { labels: storeNames, datasets: [Object.assign({ label: 'Shrink Rate %', data: byStore.map(rateOf) }, red)] },
       { plugins: noLegend, scales: { y: axis('Shrink Rate %') } }),
     trend: chart('chart-shrink-trend', 'line',
-      { labels: byDate.map(d => new Date(d.name + 'T12:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric' })),
-        datasets: [{ label: 'Shrink Rate %', data: byDate.map(rateOf), borderColor: '#DC2626', backgroundColor: 'rgba(239, 68, 68, 0.1)', tension: 0.3, fill: true }] },
+      { labels: byWeek.map(w => 'Week of ' + localDate(w.name).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })),
+        datasets: [{ label: 'Shrink Rate %', data: byWeek.map(rateOf), borderColor: '#DC2626', backgroundColor: 'rgba(239, 68, 68, 0.1)', tension: 0.3, fill: true }] },
       { plugins: noLegend, scales: { y: axis('Shrink Rate %') } }),
     byDish: chart('chart-shrink-by-dish', 'bar',
       { labels: topDishes.map(d => d.name), datasets: [Object.assign({ label: 'Items Shrunk', data: topDishes.map(d => d.shrink) }, red)] },
