@@ -28,10 +28,9 @@ This system tracks every bento box from the moment it's cooked, through cooling,
 | Path | What it does |
 |---|---|
 | `frontend/taipei_production_form3.html` | Kitchen form. Logs each batch — cook times, per-dish counts produced and discarded. |
-| `frontend/taipei_packaging_form.html` | Driver form, at pickup. Logs each cooler loaded at the kitchen — the store it is for, the product's temperature, per-dish counts loaded and discarded. |
 | `frontend/taipei_delivery_form3.html` | Driver form, at the store. Logs each store delivery — product temperature on arrival, store cooler temperature, photos, what was loaded, what was left, case fill levels. |
 | `frontend/forms/` | The scripts and stylesheet behind the forms: `common.js` and `styles.css` are shared, then one script per form. |
-| `frontend/dashboard/` | Live web dashboard. Opens on a home page that explains the system and launches the forms; then production, packaging, deliveries, waste analysis, HACCP compliance. |
+| `frontend/dashboard/` | Live web dashboard. Opens on a home page that explains the system and launches the forms; then production, deliveries, sales, shrink, HACCP compliance. |
 | `frontend/assets/` | Branding used by the forms. |
 | `backend/` | Google Apps Script handling form submissions and serving the dashboard API. One script, several files split by domain; `Api.gs` holds the two entry points. |
 | `data/` | The reference lists as the forms read them, one JSON file per list. Published by the site build from the backend; the git copies are seeds for local runs. |
@@ -52,8 +51,8 @@ All forms are simple web pages, hosted on GitHub Pages, opened by phone via QR c
 ## How It Works
 
 ### Forms
-1. An employee scans the QR code at their location: the kitchen for a batch or a cooler being
-   loaded, the store for a delivery.
+1. An employee scans the QR code at their location: the kitchen for a batch, the store for a
+   delivery.
 2. The form opens on their phone.
 3. They fill it out with dropdowns for drivers, cooks, stores, and standard options.
 4. Photos are compressed client-side before upload.
@@ -63,10 +62,10 @@ All forms are simple web pages, hosted on GitHub Pages, opened by phone via QR c
    row of the delivery links to them.
 
 None of the forms is linked here on purpose. Each needs a location to be any use, and opens
-from its location's QR code or from the dashboard's home page: the production and packaging
-forms as `?kitchen=<System ID>`, the delivery form as `?store=<System ID>`. The home page also
+from its location's QR code or from the dashboard's home page: the production form as
+`?kitchen=<System ID>`, the delivery form as `?store=<System ID>`. The home page also
 generates the codes. No form has a location picker: a code for a location no longer on the
-list is refused, and so is a production or packaging form opened with no code.
+list is refused, and so is a production form opened with no code.
 
 The pages live in `frontend/`, their scripts and stylesheet in `frontend/forms/`. See
 [Running locally](#running-locally) to try a change before pushing it.
@@ -77,7 +76,8 @@ The pages live in `frontend/`, their scripts and stylesheet in `frontend/forms/`
    looking at the tab, and has a Refresh button for the moment that is not soon enough.
 3. Real-time metrics display: production batches, deliveries today, HACCP violations, waste.
 4. Interactive filters by date range, driver, store, dish.
-5. Waste analysis with charts showing patterns by store and reason.
+5. Shrink analysis by store, dish and reason: what the kitchen discarded, what deliveries
+   removed from the shelf, and what is unaccounted for against the imported sales.
 6. Weekly food safety summary suitable for regulator/corporate review.
 
 ### Running locally
@@ -124,7 +124,7 @@ belong to (Taipei or Giant), and that organisation's own identifier: the Kitchen
 ID. A store's Store ID is its store number. A Taipei kitchen's Kitchen ID is assigned when it
 is added, `TK-` and the next three-digit number past the highest on the list, and is never
 input or changed; a Giant kitchen's is entered. QR codes carry the UUID: a kitchen has one for the
-production form and one for the packaging form (`?kitchen=<System ID>`), a store one for the
+production form (`?kitchen=<System ID>`), a store one for the
 delivery form (`?store=<System ID>`); store codes printed before System IDs existed carry the
 store number, which the delivery form still accepts. Every row carries the System ID of its
 kitchen, store, dish, cook or driver, and a violation that of the supervisor who resolved it,
@@ -162,8 +162,6 @@ The HACCP cooling rule is printed on the production form: hot food must cool fro
 - The production form records one cook temperature per run and flags it below 165°F, the
   minimum for poultry and the strictest of the proteins cooked. A batch cools overnight from
   its cook end, so the form records no cooling interval or final temperature.
-- The packaging form records the product's temperature in each cooler as it is loaded for a
-  store — the first reading after cooling — and flags it above 41°F.
 - The delivery form flags both temperatures it records, the product temperature on arrival
   and the store cooler temperature, above 41°F.
 - The backend refuses a submission missing anything its form requires, these temperatures
@@ -182,8 +180,8 @@ The HACCP cooling rule is printed on the production form: hot food must cool fro
 ## Data store
 
 Records live in one spreadsheet per month, in a folder per year, under
-`SPREADSHEET_FOLDER_ID`: `<YYYY>/<YYYY-MM> Operations`. Each file has six tabs in this
-order: Production, Packaging, Deliveries, Sales, Violations, Executions.
+`SPREADSHEET_FOLDER_ID`: `<YYYY>/<YYYY-MM> Operations`. Each file has five tabs in this
+order: Production, Deliveries, Sales, Violations, Executions.
 
 - Headers come from the schemas in `backend/Schemas.gs` and are the read contract. Column
   order is not: readers match on header text, so a tab may be reordered by hand.
@@ -296,8 +294,8 @@ writes — `init`, `formatStorage`, `setScriptProperty`, `test` — are refused;
 every deploy. `rotateAdminToken` is the one exception and needs `write=production` on the
 command line. Nothing in `scripts/` can push code to either Apps Script project.
 
-`npm run mock` fills staging with realistic records for the past months — each day's batch,
-coolers and deliveries, named from the environment's own reference lists — so the dashboard
+`npm run mock` fills staging with realistic records for the past months — each day's batch
+and deliveries, named from the environment's own reference lists — so the dashboard
 can be seen with real-looking data. It is manual only: every run adds everything again, and
 each warm reading it generates sends a real alert email. `npm run mock:dry` reports the plan
 without posting. `npm run test:photo` exercises the photo path on staging, which the CI smoke

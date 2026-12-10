@@ -4,8 +4,8 @@
 // product must stay at or below 41°F. Detection runs once per submission, not once per dish
 // row, so one bad reading is one email and one row rather than one of each per dish. A row is
 // the food-safety record: the reading, where and when it was taken, who took it, their notes,
-// and what was done about it. Its location is a kitchen (a production run's cook temperature
-// or a cooler loaded at packaging) or a store (a delivery's readings). Whether the alert email
+// and what was done about it. Its location is a kitchen (a production run's cook temperature)
+// or a store (a delivery's readings). Whether the alert email
 // went out is noted on the request's Executions row, not here.
 
 const TEMP_LIMIT_F = 41;    // cold-holding maximum
@@ -14,8 +14,8 @@ const VIOLATION_ACTION_MAX = 500;   // characters of corrective action, more tha
 
 /**
  * What each form records that can breach a limit, and where the breach belongs. Production
- * records one cook temperature per run at a kitchen; packaging records one per cooler at a
- * kitchen; a delivery records two at a store. A rule breaches above its `max` or below its
+ * records one cook temperature per run at a kitchen; a delivery records two at a store. A
+ * rule breaches above its `max` or below its
  * `min`. `person` names who took the reading and the row fields that carry them. The field
  * names are the submission's own.
  */
@@ -27,13 +27,6 @@ function violationSources() {
       ],
       location: { type: 'Kitchen', name: 'kitchen', systemId: 'kitchenSystemId', orgId: 'kitchenId', time: 'cookEnd' },
       person: { label: 'Cook', name: 'cook', systemId: 'cookSystemId' }
-    },
-    packaging: {
-      rules: [
-        { key: 'productTemp', type: 'Product Loading Temperature', label: 'product when loaded', max: TEMP_LIMIT_F }
-      ],
-      location: { type: 'Kitchen', name: 'kitchen', systemId: 'kitchenSystemId', orgId: 'kitchenId', time: 'time' },
-      person: { label: 'Driver', name: 'driver', systemId: 'driverSystemId' }
     },
     delivery: {
       rules: [
@@ -62,8 +55,8 @@ function violationRules() {
 }
 
 /**
- * Check one submission and raise a violation per breached rule of its source ('production',
- * 'packaging' or 'delivery'). Each breach sends one email and writes one Violations row; the row is written
+ * Check one submission and raise a violation per breached rule of its source ('production'
+ * or 'delivery'). Each breach sends one email and writes one Violations row; the row is written
  * whether or not the mail went, and a failed alert is noted on the Executions row. Nothing
  * here throws: losing an alert is recoverable, losing the record is not. The rows carry the
  * location's name and System ID as the form sent them.
@@ -131,14 +124,14 @@ function checkViolations(rows, ctx, source) {
 
 /**
  * The alert's text. The last detail line depends on the source: the dishes of a production
- * run, the intended store of a cooler, or who received a delivery.
+ * run, or who received a delivery.
  */
 function violationEmailBody(rule, value, rows, locationLabel, spec) {
   const row = rows[0];
   const where = spec.location;
   const detail = spec.person.name === 'cook'
     ? 'Dishes: ' + (rows.map(r => r.dish).filter(Boolean).join(', ') || 'N/A')
-    : where.type === 'Store' ? 'Received by: ' + (row.receivedBy || 'N/A') : 'Intended store: ' + (row.store || 'N/A');
+    : 'Received by: ' + (row.receivedBy || 'N/A');
   return [
     '═══════════════════════════════════════════════════',
     '   TAIPEI KITCHEN · HACCP VIOLATION ALERT',

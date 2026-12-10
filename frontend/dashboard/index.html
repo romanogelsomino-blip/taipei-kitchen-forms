@@ -58,14 +58,6 @@
       </svg>
       <span class="nav-label">Production</span>
     </a>
-    <a href="#packaging" class="nav-link" data-panel="packaging">
-      <svg class="nav-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-        <path d="M21 8l-9-5-9 5v8l9 5 9-5V8z"></path>
-        <path d="M3 8l9 5 9-5"></path>
-        <path d="M12 13v8"></path>
-      </svg>
-      <span class="nav-label">Packaging</span>
-    </a>
     <a href="#deliveries" class="nav-link" data-panel="deliveries">
       <svg class="nav-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
         <rect x="1" y="3" width="15" height="13"></rect>
@@ -120,9 +112,6 @@
     <a href="#production" class="mobile-nav-link" data-panel="production">
       <span class="mobile-nav-label">Kitchen</span>
     </a>
-    <a href="#packaging" class="mobile-nav-link" data-panel="packaging">
-      <span class="mobile-nav-label">Packing</span>
-    </a>
     <a href="#deliveries" class="mobile-nav-link" data-panel="deliveries">
       <span class="mobile-nav-label">Trucks</span>
     </a>
@@ -159,11 +148,11 @@
     <!-- Home Panel -->
     <section id="panel-home" class="panel active">
       <h1 class="panel-title">Taipei Kitchen Bento Operations</h1>
-      <p class="panel-subtitle">Production, packaging and delivery logging for the Giant bento program</p>
+      <p class="panel-subtitle">Production and delivery logging for the Giant bento program</p>
 
       <div class="section-card">
         <h2 class="section-title">What this system does</h2>
-        <p style="line-height:1.6;max-width:72ch;">Taipei Kitchen cooks ready-to-eat bento for Giant supermarkets across central Pennsylvania. Every batch is logged from kitchen to shelf: cook times when the food is made, the temperature of each cooler as it is loaded for a store, then cooler temperatures, stock counts, and case photos at each store delivery.</p>
+        <p style="line-height:1.6;max-width:72ch;">Taipei Kitchen cooks ready-to-eat bento for Giant supermarkets across central Pennsylvania. Every batch is logged from kitchen to shelf: cook times when the food is made, then cooler temperatures, stock counts, and case photos at each store delivery.</p>
         <p style="line-height:1.6;max-width:72ch;margin-top:10px;">Every entry lands in the operations spreadsheet, where it backs HACCP food-safety compliance and feeds this dashboard. The sections in the menu show what has been logged.</p>
       </div>
 
@@ -189,31 +178,6 @@
               <div class="home-qr-actions">
                 <a class="btn-apply-filters home-qr-download" download>Download PNG</a>
                 <button class="btn-apply-filters" onclick="homePrintQr('production')">Print</button>
-              </div>
-            </div>
-          </div>
-        </div>
-        <div class="section-card home-launcher">
-          <h2 class="section-title">Packaging Form</h2>
-          <p class="home-launcher-blurb">Drivers record each cooler at pickup: the store it is for, the product's temperature, and what was loaded or discarded. Its QR code is posted at the kitchen's loading area.</p>
-          <div class="filter-field">
-            <label for="home-pack-kitchen">Kitchen</label>
-            <select id="home-pack-kitchen" onchange="homeUpdateLaunchers()">
-              <option value="">— Select a kitchen —</option>
-            </select>
-          </div>
-          <div class="home-launch-actions">
-            <button class="btn-apply-filters home-launch" id="home-open-packaging" onclick="homeOpen('packaging')" disabled>Select a kitchen</button>
-            <button class="btn-clear-filters home-launch" id="home-qr-packaging" onclick="homeGenerateQr('packaging')" disabled>Generate QR code</button>
-          </div>
-          <div class="home-qr-output" id="home-qr-output-packaging" hidden>
-            <canvas class="home-qr-canvas"></canvas>
-            <div class="home-qr-meta">
-              <p class="home-qr-label"></p>
-              <p class="home-qr-url"></p>
-              <div class="home-qr-actions">
-                <a class="btn-apply-filters home-qr-download" download>Download PNG</a>
-                <button class="btn-apply-filters" onclick="homePrintQr('packaging')">Print</button>
               </div>
             </div>
           </div>
@@ -371,7 +335,7 @@
         <div class="violations-head">
           <div>
             <h2 class="section-title">Violations</h2>
-            <p class="home-launcher-blurb">A production run cooked below 165°F, or a cooler, delivery or store cooler above 41°F. To resolve one, name who resolved it and the corrective action taken.</p>
+            <p class="home-launcher-blurb">A production run cooked below 165°F, or a delivery or store cooler above 41°F. To resolve one, name who resolved it and the corrective action taken.</p>
           </div>
           <div class="violations-controls">
             <div class="violations-range" role="group" aria-label="Range">
@@ -481,41 +445,7 @@
       </div>
     </section>
 
-    <!-- Packaging Panel -->
-    <section id="panel-packaging" class="panel">
-      <h1 class="panel-title">Packaging</h1>
-      <p class="panel-subtitle">Coolers loaded at the kitchen: one per store, the product's temperature, and what went in</p>
-
-      <div style="margin-bottom:16px;display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
-        <span style="font-family:'DM Mono',monospace;font-size:0.75rem;color:var(--mid);font-weight:600;">QUICK:</span>
-        <button class="btn-time-range" data-range="today" onclick="setPackagingQuickRange('today')">Today</button>
-        <button class="btn-time-range active" data-range="7" onclick="setPackagingQuickRange(7)">7 Days</button>
-        <button class="btn-time-range" data-range="30" onclick="setPackagingQuickRange(30)">30 Days</button>
-        <button class="btn-time-range" data-range="all" onclick="setPackagingQuickRange('all')">All</button>
-      </div>
-
-      <div class="metrics-grid" id="packaging-metrics">
-        <div class="loading">Loading metrics...</div>
-      </div>
-
-      <div class="section-card">
-        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;">
-          <h2 class="section-title" style="margin:0;">Coolers</h2>
-          <span style="font-family:'DM Mono',monospace;font-size:0.8rem;color:var(--mid);" id="packaging-record-count">—</span>
-        </div>
-        <p class="hint" style="margin:-8px 0 12px;">Tap a cooler for its dishes.</p>
-        <div id="packaging-table-container">
-          <div class="loading">Loading coolers...</div>
-        </div>
-        <div id="packaging-pagination" class="packaging-pagination" hidden>
-          <button class="btn-clear-filters" onclick="packagingPage(-1)">← Previous</button>
-          <span id="packaging-page-info">Page 1 of 1</span>
-          <button class="btn-apply-filters" onclick="packagingPage(1)">Next →</button>
-        </div>
-      </div>
-    </section>
-
-    <!-- Waste Analysis Panel -->
+    <!-- Sales Panel -->
     <section id="panel-sales" class="panel">
       <h1 class="panel-title">Sales</h1>
       <p class="panel-subtitle">What the registers rang up, by store, dish and day, against what was delivered</p>
@@ -566,142 +496,96 @@
     </section>
 
     <section id="panel-shrink" class="panel">
-      <h1 class="panel-title">Shrink Tracking Dashboard</h1>
-      <p class="panel-subtitle">Monitor loaded inventory vs shrink/waste by item, store, and day</p>
+      <h1 class="panel-title">Shrink</h1>
+      <p class="panel-subtitle">Where product is lost between the kitchen and the register: discarded at the kitchen, removed at the store, or unaccounted for against sales</p>
 
-      <!-- Summary Metrics -->
-      <div class="metrics-grid" style="grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); margin-bottom: 24px;">
-        <div class="metric-card">
-          <div class="metric-label">Total Loaded (Period)</div>
-          <div class="metric-value" id="shrink-total-loaded">-</div>
+      <!-- Quick Date Presets -->
+      <div style="margin-bottom:16px;display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+        <span style="font-family:'DM Mono',monospace;font-size:0.75rem;color:var(--mid);font-weight:600;">QUICK:</span>
+        <button class="btn-time-range" data-range="today" onclick="setShrinkQuickRange('today')">Today</button>
+        <button class="btn-time-range active" data-range="7" onclick="setShrinkQuickRange(7)">7 Days</button>
+        <button class="btn-time-range" data-range="30" onclick="setShrinkQuickRange(30)">30 Days</button>
+        <button class="btn-time-range" data-range="all" onclick="setShrinkQuickRange('all')">All</button>
+        <span style="color:var(--border);margin:0 4px;">|</span>
+        <input type="date" id="shrink-custom-start" style="border:1.5px solid var(--border);border-radius:5px;padding:5px 8px;font-size:0.8rem;">
+        <span style="color:var(--mid);font-size:0.8rem;">to</span>
+        <input type="date" id="shrink-custom-end" style="border:1.5px solid var(--border);border-radius:5px;padding:5px 8px;font-size:0.8rem;">
+        <button class="btn-apply-filters" style="padding:5px 12px;font-size:0.8rem;" onclick="applyShrinkCustomRange()">Apply</button>
+      </div>
+
+      <div class="metrics-grid" id="shrink-metrics">
+        <div class="loading">Loading metrics...</div>
+      </div>
+
+      <div class="shrink-charts">
+        <div class="section-card">
+          <h2 class="section-title">Shrink Rate per Week</h2>
+          <div class="shrink-chart"><canvas id="chart-shrink-trend"></canvas></div>
         </div>
-        <div class="metric-card">
-          <div class="metric-label">Total Shrink (Period)</div>
-          <div class="metric-value" id="shrink-total-shrink">-</div>
+        <div class="section-card">
+          <h2 class="section-title">Top 10 Dishes by Shrink</h2>
+          <div class="shrink-chart"><canvas id="chart-shrink-by-dish"></canvas></div>
         </div>
-        <div class="metric-card">
-          <div class="metric-label">Shrink Rate</div>
-          <div class="metric-value" id="shrink-rate">-</div>
+        <div class="section-card">
+          <h2 class="section-title">Shrink by Removal Reason</h2>
+          <div class="shrink-chart"><canvas id="chart-shrink-by-reason"></canvas></div>
         </div>
-        <div class="metric-card">
-          <div class="metric-label">Highest Shrink Store</div>
-          <div id="shrink-top-store" style="font-size: 1.5rem; font-weight: 700; color: var(--red);">-</div>
-        </div>
+      </div>
+
+      <div class="section-card" style="margin-bottom:20px;">
+        <h2 class="section-title">By Store</h2>
+        <p class="hint" style="margin:-8px 0 12px;">Unaccounted is an estimate: delivered less removed and sold, counted only on the days a sales report covers for the store, and never for a dish sold by weight. A negative number means stock already on the shelf was sold. Click a column to sort by it.</p>
+        <div id="shrink-by-store"><div class="loading">Loading...</div></div>
+      </div>
+
+      <div class="section-card" style="margin-bottom:20px;">
+        <h2 class="section-title">By Dish</h2>
+        <p class="hint" style="margin:-8px 0 12px;">Cooked and discarded come from the production log, which is kept by kitchen, so they are blank while a store is chosen.</p>
+        <div id="shrink-by-dish"><div class="loading">Loading...</div></div>
       </div>
 
       <!-- Advanced Filters -->
-      <div class="filter-section" style="margin-bottom: 32px;">
-        <!-- Quick Time Range Buttons -->
-        <div class="filter-group" style="margin-bottom: 16px;">
-          <label class="filter-label">Quick Filters</label>
-          <div class="filter-buttons">
-            <button class="filter-btn active" onclick="applyShrinkFilter('today')">Today</button>
-            <button class="filter-btn" onclick="applyShrinkFilter('7days')">7 Days</button>
-            <button class="filter-btn" onclick="applyShrinkFilter('30days')">30 Days</button>
-            <button class="filter-btn" onclick="applyShrinkFilter('all')">All Time</button>
-          </div>
-        </div>
-
-        <!-- Advanced Filters Row -->
-        <div style="display: grid; grid-template-columns: 2fr 2fr 1.5fr 1.5fr auto; gap: 12px; align-items: end;">
-          <!-- Custom Date Range -->
-          <div>
-            <label class="filter-label" style="display: block; margin-bottom: 6px;">Start Date</label>
-            <input type="date" id="shrink-date-start" style="width: 100%; padding: 8px; border: 1px solid var(--border); border-radius: 4px; background: var(--surface); color: var(--dark);">
-          </div>
-          <div>
-            <label class="filter-label" style="display: block; margin-bottom: 6px;">End Date</label>
-            <input type="date" id="shrink-date-end" style="width: 100%; padding: 8px; border: 1px solid var(--border); border-radius: 4px; background: var(--surface); color: var(--dark);">
-          </div>
-
-          <!-- Store Filter -->
-          <div>
-            <label class="filter-label" style="display: block; margin-bottom: 6px;">Store</label>
-            <select id="shrink-store-filter" style="width:100%;">
+      <div class="section-card" style="margin-bottom:24px;">
+        <h2 class="section-title">Advanced Filters</h2>
+        <div class="filter-row">
+          <div class="filter-field">
+            <label>Store</label>
+            <select id="shrink-store-filter">
               <option value="">All Stores</option>
             </select>
           </div>
-
-          <!-- Item Filter -->
-          <div>
-            <label class="filter-label" style="display: block; margin-bottom: 6px;">Item</label>
-            <select id="shrink-item-filter" style="width:100%;">
-              <option value="">All Items</option>
+          <div class="filter-field">
+            <label>Dish</label>
+            <select id="shrink-dish-filter">
+              <option value="">All Dishes</option>
             </select>
           </div>
-
-          <!-- Apply Filters & Export Buttons -->
-          <div style="display: flex; gap: 8px;">
-            <button onclick="applyAdvancedShrinkFilters()" style="padding: 8px 16px; background: var(--red); color: white; border: none; border-radius: 4px; cursor: pointer; font-weight: 600; white-space: nowrap;">Apply Filters</button>
-            <button onclick="exportShrinkToCSV()" style="padding: 8px 16px; background: var(--green); color: white; border: none; border-radius: 4px; cursor: pointer; font-weight: 600; white-space: nowrap;">Export CSV</button>
+          <div class="filter-field">
+            <label>Search</label>
+            <input type="text" id="shrink-search" placeholder="Search records...">
           </div>
         </div>
+        <button class="btn-apply-filters" onclick="applyShrinkAdvancedFilters()">Apply Filters</button>
+        <button class="btn-clear-filters" onclick="clearAllShrinkFilters()">Clear All</button>
       </div>
 
-      <!-- Charts Row -->
-      <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(400px, 1fr)); gap: 24px; margin-bottom: 24px;">
-        <div style="background: var(--panel-bg); border: 1px solid var(--border); border-radius: 8px; padding: 16px;">
-          <h3 style="margin-bottom: 12px;">Shrink Rate by Store</h3>
-          <div style="height: 280px; position: relative;">
-            <canvas id="chart-shrink-by-store"></canvas>
+      <!-- Shrink Table -->
+      <div class="section-card">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;">
+          <h2 class="section-title" style="margin:0;">Shrink Records</h2>
+          <div style="display:flex;gap:12px;align-items:center;">
+            <span style="font-family:'DM Mono',monospace;font-size:0.8rem;color:var(--mid);" id="shrink-record-count">—</span>
+            <button class="btn-clear-filters" id="shrink-export" style="margin:0;" onclick="exportShrinkToCSV()" disabled>Export CSV</button>
           </div>
         </div>
-        <div style="background: var(--panel-bg); border: 1px solid var(--border); border-radius: 8px; padding: 16px;">
-          <h3 style="margin-bottom: 12px;">Shrink Trend Over Time</h3>
-          <div style="height: 280px; position: relative;">
-            <canvas id="chart-shrink-trend"></canvas>
-          </div>
+        <div id="shrink-table-container">
+          <div class="loading">Loading shrink records...</div>
         </div>
-      </div>
-
-      <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(400px, 1fr)); gap: 24px; margin-bottom: 24px;">
-        <div style="background: var(--panel-bg); border: 1px solid var(--border); border-radius: 8px; padding: 16px;">
-          <h3 style="margin-bottom: 12px;">Top 10 Items by Shrink</h3>
-          <div style="height: 350px; position: relative;">
-            <canvas id="chart-shrink-by-item"></canvas>
-          </div>
+        <div id="shrink-pagination" class="table-pagination" hidden>
+          <button class="btn-clear-filters" onclick="shrinkPage(-1)">← Previous</button>
+          <span id="shrink-page-info">Page 1 of 1</span>
+          <button class="btn-apply-filters" onclick="shrinkPage(1)">Next →</button>
         </div>
-        <div style="background: var(--panel-bg); border: 1px solid var(--border); border-radius: 8px; padding: 16px;">
-          <h3 style="margin-bottom: 12px;">Loaded vs Shrink by Store</h3>
-          <div style="height: 280px; position: relative;">
-            <canvas id="chart-loaded-vs-shrink"></canvas>
-          </div>
-        </div>
-        <div style="background: var(--panel-bg); border: 1px solid var(--border); border-radius: 8px; padding: 16px;">
-          <h3 style="margin-bottom: 12px;">Shrink by Removal Reason</h3>
-          <div style="height: 280px; position: relative;">
-            <canvas id="chart-shrink-by-reason"></canvas>
-          </div>
-        </div>
-      </div>
-
-      <!-- Detailed Drill-Down Table -->
-      <div class="table-container" style="margin-top: 24px;">
-        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px;">
-          <h3>Detailed Shrink by Item / Store / Day</h3>
-          <div class="filter-group" style="margin: 0;">
-            <input type="text" id="shrink-search" placeholder="Search item, store, or date..." style="padding: 8px 12px; border: 1px solid var(--border); border-radius: 4px; min-width: 250px;" oninput="filterShrinkTable()">
-          </div>
-        </div>
-        <div style="overflow-x: auto;">
-          <table class="data-table" id="shrink-detail-table">
-            <thead>
-              <tr>
-                <th>Date</th>
-                <th>Store</th>
-                <th>Item</th>
-                <th>Loaded (Qty Added)</th>
-                <th>Shrink (Qty Removed)</th>
-                <th>Shrink Rate %</th>
-                <th>Reason</th>
-              </tr>
-            </thead>
-            <tbody id="shrink-table-body">
-              <tr><td colspan="7" style="text-align: center; padding: 20px;">Loading shrink data...</td></tr>
-            </tbody>
-          </table>
-        </div>
-        <div id="shrink-pagination" class="pagination-controls"></div>
       </div>
     </section>
 

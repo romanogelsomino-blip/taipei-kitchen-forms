@@ -1,11 +1,11 @@
 #!/usr/bin/env node
 /**
  * Payload builders that mirror the forms' buildPayload key sets, so test and CI payloads
- * cannot drift from what the forms send. Keep in step with frontend/forms/production.js,
- * frontend/forms/packaging.js and frontend/forms/delivery.js: a key added or dropped there is
+ * cannot drift from what the forms send. Keep in step with frontend/forms/production.js
+ * and frontend/forms/delivery.js: a key added or dropped there is
  * added or dropped here.
  *
- * CLI: node scripts/smoke-payload.js <production|packaging|delivery|sales|photos> reference=<file> [key=value ...]
+ * CLI: node scripts/smoke-payload.js <production|delivery|sales|photos> reference=<file> [key=value ...]
  *   reference=<file>  a saved ?action=reference reply (or, from code, the parsed reply), required:
  *                     the kitchen, cook, driver, store and dishes are real entries picked at
  *                     random, as a form would send them; store= and driver= pin those two
@@ -122,27 +122,6 @@ function productionPayload(over = {}) {
   return { formType: 'production', rows };
 }
 
-/** The body packaging.js POSTs: one cooler for one store, one row per dish, loaded in the morning. */
-function packagingPayload(over = {}) {
-  const s = settings(over);
-  const time = hhmm(randInt(6 * 60, 7 * 60 + 30));
-  const productTemp = String(randInt(33, 39));
-  const rows = s.cast.dishes.map(dish => {
-    const loaded = randInt(5, 20);
-    const discarded = Math.random() < 0.2 ? 1 : 0;
-    return {
-      submissionId: s.id, date: s.date, time,
-      kitchen: s.cast.kitchen.name, kitchenSystemId: s.cast.kitchen.id || '', kitchenId: s.cast.kitchen.kitchenId || '',
-      driver: s.cast.driver.name, driverSystemId: s.cast.driver.id || '', store: s.cast.store.name, storeId: s.cast.store.storeId, storeSystemId: s.cast.store.id || '',
-      dish: dish.name, dishSystemId: dish.id || '',
-      loaded: String(loaded), discarded: String(discarded), discardReason: discarded ? pick(DISCARD_REASONS) : '',
-      productTemp, notes: s.note,
-      formType: 'packaging', clientTimestamp: s.now
-    };
-  });
-  return { formType: 'packaging', rows };
-}
-
 function photosBlock(s) {
   return { submissionId: s.id, storeId: s.cast.store.storeId, storeName: s.cast.store.name, date: s.date, driver: s.cast.driver.name };
 }
@@ -206,9 +185,9 @@ function photosPayload(over = {}) {
 
 if (require.main === module) {
   const [kind, ...pairs] = process.argv.slice(2);
-  const builders = { production: productionPayload, packaging: packagingPayload, delivery: deliveryPayload, sales: salesPayload, photos: photosPayload };
+  const builders = { production: productionPayload, delivery: deliveryPayload, sales: salesPayload, photos: photosPayload };
   if (!builders[kind]) {
-    console.error('Usage: node scripts/smoke-payload.js <production|packaging|delivery|sales|photos> reference=<file> [store=] [driver=] [date=] [id=] [note=] [dishes=]');
+    console.error('Usage: node scripts/smoke-payload.js <production|delivery|sales|photos> reference=<file> [store=] [driver=] [date=] [id=] [note=] [dishes=]');
     process.exit(1);
   }
   const over = {};
@@ -216,4 +195,4 @@ if (require.main === module) {
   process.stdout.write(JSON.stringify(builders[kind](over)) + '\n');
 }
 
-module.exports = { productionPayload, packagingPayload, deliveryPayload, salesPayload, photosPayload, newSubmissionId, todayNY, liveLists, pick, sample, randInt, hhmm, DISCARD_REASONS, REMOVAL_REASONS, CASE_FILL, TINY_JPEG };
+module.exports = { productionPayload, deliveryPayload, salesPayload, photosPayload, newSubmissionId, todayNY, liveLists, pick, sample, randInt, hhmm, DISCARD_REASONS, REMOVAL_REASONS, CASE_FILL, TINY_JPEG };
