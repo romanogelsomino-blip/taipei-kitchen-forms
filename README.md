@@ -48,9 +48,8 @@ All forms are simple web pages, hosted on GitHub Pages, opened by phone via QR c
 None of the forms is linked here on purpose. Each needs a location to be any use, and opens
 from its location's QR code or from the dashboard's home page: the production and packaging
 forms as `?kitchen=<System ID>`, the delivery form as `?store=<System ID>`. The home page also
-generates the codes. A code for a location no longer on the list is refused, and the
-production form opened bare has no kitchen chosen, which is how a batch gets logged against
-the wrong kitchen.
+generates the codes. No form has a location picker: a code for a location no longer on the
+list is refused, and so is a production or packaging form opened with no code.
 
 The pages live in `frontend/`, their scripts and stylesheet in `frontend/forms/`. See
 [Running locally](#running-locally) to try a change before pushing it.

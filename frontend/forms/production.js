@@ -2,7 +2,17 @@
 
 let DISHES       = [];   // active dish names, set once the reference lists load
 let DISH_ENTRIES = [];   // the same dishes with their System IDs
-let KITCHENS     = [];   // active kitchen entries, likewise
+let KITCHENS     = [];   // active kitchen entries, for the header
+
+// The kitchen's QR code opens this page with ?kitchen=<System ID>, as the dashboard's
+// launcher does. There is no kitchen picker: a code for a kitchen the list does not have, or
+// no code at all, is refused.
+const kitchenParam = new URLSearchParams(window.location.search).get('kitchen') || '';
+let kitchenData = null;      // the kitchen's list entry, set once the lists load
+let kitchenUnknown = false;  // nothing to file the rows under
+const UNKNOWN_KITCHEN_MESSAGE = kitchenParam
+  ? 'This code points at a kitchen that is no longer on the list. Ask the office for a new code.'
+  : 'Open this form from the kitchen\'s QR code or from the dashboard.';
 
 const cookPicker = createPeoplePicker({
   selectId: 'f-cook',
@@ -70,41 +80,24 @@ window.addEventListener('DOMContentLoaded', async () => {
   DISH_ENTRIES = activeEntries(lists, 'dishes');
   DISHES       = DISH_ENTRIES.map(dish => dish.name);
   KITCHENS     = activeEntries(lists, 'kitchens');
-  populateKitchens();
-  applyKitchenParam();
+
+  kitchenData = KITCHENS.find(k => k.id === kitchenParam) || null;
+  if (kitchenData) {
+    document.getElementById('kitchen-title').textContent    = kitchenData.name + (kitchenData.location ? ' · ' + kitchenData.location : '');
+    document.getElementById('kitchen-location').textContent = 'Production — one log per batch';
+    document.title = 'Taipei Kitchen · Production · ' + kitchenData.name;
+  } else {
+    kitchenUnknown = true;
+    document.getElementById('kitchen-title').textContent    = 'Unknown kitchen';
+    document.getElementById('kitchen-location').textContent = UNKNOWN_KITCHEN_MESSAGE;
+    document.getElementById('submit-btn').disabled = true;
+  }
+  document.getElementById('kitchen-header').style.display = 'block';
 
   document.getElementById('f-date').value = localDateISO();
   dishEntry.buildList();
   cookPicker.load(activeEntries(lists, 'cooks'));
 });
-
-// ─── Production kitchen ───────────────────────────────────
-// Option values are the kitchen's System ID; the payload writes its name, System ID and
-// Kitchen ID from the matching entry, so the sheet's Production Kitchen column still holds
-// the name the dashboard groups on.
-function populateKitchens() {
-  const select = document.getElementById('f-kitchen');
-  while (select.options.length > 1) select.remove(1);
-  KITCHENS.forEach(kitchen => {
-    const option = document.createElement('option');
-    option.value = kitchen.id;
-    option.textContent = kitchen.name;
-    select.appendChild(option);
-  });
-}
-
-/** The kitchen entry chosen in the dropdown, or null. */
-function selectedKitchen() {
-  const id = document.getElementById('f-kitchen').value;
-  return KITCHENS.find(k => k.id === id) || null;
-}
-
-// The landing page opens this form with ?kitchen=<System ID>, the way QR codes open the
-// delivery form with ?store=<store number>. Unknown ids leave the dropdown on "— Select —".
-function applyKitchenParam() {
-  const id = new URLSearchParams(window.location.search).get('kitchen');
-  if (id && KITCHENS.some(k => k.id === id)) document.getElementById('f-kitchen').value = id;
-}
 
 // ─── Batch cook times ────────────────────────────────────
 function timeDiff(t1, t2) {
@@ -140,8 +133,7 @@ function calcBatchCook() {
 function buildPayload() {
   const submissionId = newSubmissionId();
   const date       = document.getElementById('f-date').value;
-  const chosen     = selectedKitchen();
-  const kitchen    = chosen ? chosen.name : '';
+  const kitchen    = kitchenData ? kitchenData.name : '';
   const cook       = cookPicker.value();
 
   // Shared batch values
@@ -159,8 +151,8 @@ function buildPayload() {
       submissionId,
       date, kitchen, cook,
       cookSystemId:    cookPicker.systemId(),
-      kitchenSystemId: chosen ? chosen.id : '',
-      kitchenId:       chosen ? chosen.kitchenId : '',
+      kitchenSystemId: kitchenData ? kitchenData.id : '',
+      kitchenId:       kitchenData ? kitchenData.kitchenId : '',
       dish:          dish,
       dishSystemId:  dishSystemIdOf(dish),
       qtyProduced:   data.produced || '0',
@@ -182,9 +174,12 @@ function buildPayload() {
 // Everything the batch record needs. Specs run in page order so the field scrolled to is
 // the topmost one outstanding.
 function formIsComplete() {
+  if (kitchenUnknown) {
+    alert(UNKNOWN_KITCHEN_MESSAGE);
+    return false;
+  }
   const missing = missingFields([
     { id: 'f-date',                    label: 'Date' },
-    { id: 'f-kitchen',                 label: 'Production Kitchen' },
     { id: cookPicker.activeId(),       label: 'Cook',               value: cookPicker.value() },
     { id: 'b-cook-temp',               label: 'Cook Temp °F' },
     { id: 'b-cook-start',              label: 'Cook Start' },
@@ -207,13 +202,12 @@ function formIsComplete() {
 function showSummary() {
   if (!formIsComplete()) return;
 
-  const chosen = selectedKitchen();
   const rows = buildPayload();
   const cookTemp  = document.getElementById('b-cook-temp').value;
   const cookStart = document.getElementById('b-cook-start').value;
   const cookEnd   = document.getElementById('b-cook-end').value;
   const minutes   = parseInt(document.getElementById('b-cook-time').dataset.minutes, 10);
-  document.getElementById('sum-kitchen').textContent    = chosen ? chosen.name : '—';
+  document.getElementById('sum-kitchen').textContent    = kitchenData ? kitchenData.name : '—';
   document.getElementById('sum-cook').textContent       = cookPicker.value();
   document.getElementById('sum-cook-times').textContent =
     cookTemp + '°F · ' + cookStart + ' – ' + cookEnd + (isNaN(minutes) ? '' : ' (' + formatCookTime(minutes) + ')');

@@ -28,6 +28,11 @@
 
 <div class="page page-wide">
 
+  <div id="kitchen-header" style="margin-bottom:16px;display:none;">
+    <div style="font-family:'Syne',sans-serif;font-size:1.4rem;font-weight:800;color:var(--dark);" id="kitchen-title"></div>
+    <div style="font-family:'DM Mono',monospace;font-size:.78rem;color:var(--soft);margin-top:2px;" id="kitchen-location"></div>
+  </div>
+
   <div class="haccp-banner">
     <span style="font-size:1.2rem;flex-shrink:0">🌡️</span>
     <div>
@@ -42,16 +47,10 @@
       <h2>Production Run Information</h2>
       <p>Fill out at the start of each production session · all times apply to the full batch</p>
     </div>
-    <div class="field-group fg-3">
+    <div class="field-group fg-2">
       <div class="field">
         <label>Date</label>
         <input type="date" id="f-date">
-      </div>
-      <div class="field">
-        <label>Production Kitchen</label>
-        <select id="f-kitchen">
-          <option value="">— Select —</option>
-        </select>
       </div>
       <div class="field">
         <label>Cook</label>
