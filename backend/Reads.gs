@@ -66,7 +66,7 @@ function publicRecord(record) {
 function action_dashboard(e) {
   try {
     const win = requestWindow(e);
-    // Delivery and packaging rows name the store two ways: the dashboard filters and groups
+    // Delivery and sales rows name the store two ways: the dashboard filters and groups
     // on `store`, the store number, and shows `storeName`, the sheet's own column.
     const byStoreNumber = record => {
       const row = publicRecord(record);
@@ -75,7 +75,6 @@ function action_dashboard(e) {
       return row;
     };
     const production = recordsInWindow(win, 'Production').records.map(publicRecord);
-    const packaging = recordsInWindow(win, 'Packaging').records.map(byStoreNumber);
     const deliveryRead = recordsInWindow(win, 'Deliveries');
     const deliveries = deliveryRead.records.map(byStoreNumber);
     const sales = recordsInWindow(win, 'Sales').records.map(byStoreNumber);
@@ -87,7 +86,6 @@ function action_dashboard(e) {
     return jsonResponse({
       status: 'ok',
       production: production,
-      packaging: packaging,
       deliveries: deliveries,
       sales: sales,
       waste: waste,

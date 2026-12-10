@@ -53,11 +53,10 @@ cancel a run in flight, or the site can be left serving a half-assembled artifac
 7. Pings the deployment and asserts the operations folder id and the current month's file
    name. The month file itself is created by the first record written in the month, never by
    the workflow.
-8. On `dev` only, submits a real production row, a real packaging row and a real delivery
-   row, all dated today, naming a random kitchen, store, driver, cook and dish from the
+8. On `dev` only, submits a real production row and a real delivery row, both dated today, naming a random kitchen, store, driver, cook and dish from the
    environment's reference lists and carrying the note `CI SMOKE TEST - run <run id> - safe to
-   delete`; requires the current month file's Production, Packaging and Deliveries tabs to
-   each grow by one row, and reads the delivery row back by its submission id. Then it
+   delete`; requires the current month file's Production and Deliveries tabs to each grow
+   by one row, and reads the delivery row back by its submission id. Then it
    imports one sales row for a random real store and dish, requires the Sales tab to grow by
    one, imports the same row again and requires the tab not to grow. Reads can succeed while
    writes fail, and a write is the only thing that proves the deployment can reach its

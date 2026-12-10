@@ -12,7 +12,6 @@
 let CONFIG = { webAppUrl: null };
 let DATA = {
   production: [],
-  packaging: [],
   deliveries: [],
   sales: [],
   waste: [],
@@ -225,7 +224,6 @@ window.addEventListener('DOMContentLoaded', async () => {
     await loadDemoData();
     updateStatus('demo', 'Demo Mode (sample data)');
     renderProduction();
-    renderPackaging();
     renderDeliveries();
     renderSales();
     renderShrink();
@@ -354,12 +352,6 @@ async function loadDemoData() {
       { submittedAt: `${yesterday}T08:45:22.000Z`, date: yesterday, driver: 'Sam Blumenthal', store: '6542', arrivalTime: '08:40', coolerTemp: 38, dish: 'Pork Dumpling', qtyAdded: 28, removed: 1, reason: 'Out of date', receivedBy: 'Tom' },
       { submittedAt: `${yesterday}T09:20:55.000Z`, date: yesterday, driver: 'Sam Blumenthal', store: '6564', arrivalTime: '09:15', coolerTemp: 39, dish: 'Spring Roll (Veg)', qtyAdded: 25, removed: 0, reason: '', receivedBy: 'Emily' }
     ],
-    packaging: [
-      { submissionId: 'demo-cooler-1', date: today, time: '06:40', kitchen: 'Taipei Kitchen', kitchenId: 'TK-001', driver: 'Owen', store: '6006', storeName: 'Store 6006', dish: 'Spring Roll (Veg)', loaded: 24, discarded: 0, discardReason: '', productTemp: 36, notes: '' },
-      { submissionId: 'demo-cooler-1', date: today, time: '06:40', kitchen: 'Taipei Kitchen', kitchenId: 'TK-001', driver: 'Owen', store: '6006', storeName: 'Store 6006', dish: 'Shrimp Egg Roll', loaded: 30, discarded: 1, discardReason: 'Damaged', productTemp: 36, notes: '' },
-      { submissionId: 'demo-cooler-2', date: today, time: '06:52', kitchen: 'Taipei Kitchen', kitchenId: 'TK-001', driver: 'Owen', store: '6061', storeName: 'Store 6061', dish: 'Chicken Lo Mein', loaded: 18, discarded: 0, discardReason: '', productTemp: 43, notes: 'Cooler was slow to come down' },
-      { submissionId: 'demo-cooler-2', date: today, time: '06:52', kitchen: 'Taipei Kitchen', kitchenId: 'TK-001', driver: 'Owen', store: '6061', storeName: 'Store 6061', dish: 'Beef Chow Fun', loaded: 15, discarded: 0, discardReason: '', productTemp: 43, notes: 'Cooler was slow to come down' }
-    ],
     production: [
       { submittedAt: `${today}T06:15:33.000Z`, date: today, kitchen: 'Store 6112', cook: 'Lucia', dish: 'Spring Roll (Veg)', qtyProduced: 120, qtyDiscarded: 2, discardReason: 'Quality Issue' },
       { submittedAt: `${today}T06:45:10.000Z`, date: today, kitchen: 'Store 6112', cook: 'Lucia', dish: 'Shrimp Egg Roll', qtyProduced: 96, qtyDiscarded: 0, discardReason: '' },
@@ -445,7 +437,6 @@ async function fetchData(opts) {
     if (data.status === 'error') throw new Error(data.message || 'backend returned an error');
 
     DATA.production = data.production || [];
-    DATA.packaging = data.packaging || [];
     DATA.deliveries = data.deliveries || [];
     DATA.sales = data.sales || [];
     DATA.waste = data.waste || [];
@@ -461,7 +452,6 @@ async function fetchData(opts) {
 
     // Production precedes delivery: food is cooked before it is delivered.
     renderProduction();
-    renderPackaging();
     renderDeliveries();
     renderSales();
     renderShrink();
@@ -586,9 +576,8 @@ function makeEl(tag, cls, text) {
 // from data/kitchens.json and data/stores.json, the same files the forms read.
 
 const HOME_FORMS = {
-  production: { page: '../taipei_production_form3.html', param: 'kitchen', list: 'kitchens', selectId: 'home-kitchen',      label: 'Open Production Log', noun: 'kitchen', caption: 'Production Log', file: k => 'taipei-production-' + (k.kitchenId || k.id) },
-  packaging:  { page: '../taipei_packaging_form.html',   param: 'kitchen', list: 'kitchens', selectId: 'home-pack-kitchen', label: 'Open Packaging Form', noun: 'kitchen', caption: 'Packaging Form', file: k => 'taipei-packaging-' + (k.kitchenId || k.id) },
-  delivery:   { page: '../taipei_delivery_form3.html',   param: 'store',   list: 'stores',   selectId: 'home-store',        label: 'Open Delivery Form',  noun: 'store',   caption: 'Delivery Form',  file: s => 'taipei-delivery-' + (s.storeId || s.id) }   // QR files are named by the organisation's own id, which is how a printed code is recognised
+  production: { page: '../taipei_production_form3.html', param: 'kitchen', list: 'kitchens', selectId: 'home-kitchen', label: 'Open Production Log', noun: 'kitchen', caption: 'Production Log', file: k => 'taipei-production-' + (k.kitchenId || k.id) },
+  delivery:   { page: '../taipei_delivery_form3.html',   param: 'store',   list: 'stores',   selectId: 'home-store',   label: 'Open Delivery Form',  noun: 'store',   caption: 'Delivery Form',  file: s => 'taipei-delivery-' + (s.storeId || s.id) }   // QR files are named by the organisation's own id, which is how a printed code is recognised
 };
 
 const HOME_LISTS = { kitchens: [], stores: [] };   // the entries behind the home page's pickers
@@ -772,7 +761,7 @@ function hasTemperatureViolation(delivery) {
 
 // The rule names in backend/Violations.gs, by the kind of location each applies to.
 const VIOLATION_TYPES = {
-  Kitchen: ['Cook Temperature', 'Product Loading Temperature'],
+  Kitchen: ['Cook Temperature'],
   Store:   ['Store Cooler Temperature', 'Product Arrival Temperature']
 };
 
@@ -797,7 +786,7 @@ function storeNameOf(row) {
 
 /**
  * Per-location counts for the week ending on the chosen day, from the Violations tab: one per
- * violation, split by type. A kitchen that loaded coolers or a store that was delivered to
+ * violation, split by type. A kitchen that cooked or a store that was delivered to
  * that week with no violation shows zeros, so the week reads as a checklist. Kitchens come
  * first. A type the table above does not know gets its own column on that card.
  */
@@ -816,7 +805,6 @@ function loadFoodSafety() {
     return locations.get(key);
   };
   (DATA.production || []).filter(r => inWeek(r.date)).forEach(r => location('Kitchen', r.kitchenSystemId || r.kitchenId, r.kitchen));
-  (DATA.packaging || []).filter(r => inWeek(r.date)).forEach(r => location('Kitchen', r.kitchenSystemId || r.kitchenId, r.kitchen));
   DATA.deliveries.filter(d => inWeek(d.date)).forEach(d => { const store = storeOf(d); location('Store', store ? store.key : (d.storeId || d.store), storeNameOf(d)); });
   (DATA.violations || []).filter(v => inWeek(v.date)).forEach(v => {
     const where = location(v.locationType || 'Store', v.locationSystemId || v.locationId, v.location);
@@ -825,7 +813,7 @@ function loadFoodSafety() {
 
   container.textContent = '';
   if (!locations.size) {
-    container.appendChild(makeEl('div', 'loading', 'No coolers, deliveries or violations in this week.'));
+    container.appendChild(makeEl('div', 'loading', 'No production, deliveries or violations in this week.'));
     return;
   }
   const order = { Kitchen: 0, Store: 1 };
@@ -896,160 +884,6 @@ function checkForViolations() {
   } else {
     document.getElementById('violation-alert-banner').style.display = 'none';
   }
-}
-
-// ═══════════════════════════════════════════════════════════════════════════
-// Packaging panel
-// ═══════════════════════════════════════════════════════════════════════════
-// One cooler per row: a submission's dish rows folded into their totals, with the dish lines
-// a tap away. Ranges work as on the other panels: filter what is loaded, widen when asked.
-
-const PACKAGING_STATE = {
-  quickRange: 7,
-  page: 1,
-  perPage: 25,
-  coolers: [],
-  open: {},   // cooler key → true while its dish lines are shown
-  isInitialized: false
-};
-
-function renderPackaging() {
-  PACKAGING_STATE.isInitialized = true;
-  setPackagingQuickRange(PACKAGING_STATE.quickRange);
-}
-
-function setPackagingQuickRange(range) {
-  PACKAGING_STATE.quickRange = range;
-  PACKAGING_STATE.page = 1;
-  document.querySelectorAll('#panel-packaging .btn-time-range').forEach(btn => btn.classList.toggle('active', btn.dataset.range == range));
-
-  const today = getTodayDate();
-  let rows = DATA.packaging || [];
-  if (range === 'today') {
-    rows = rows.filter(r => normalizeDate(r.date) === today);
-  } else if (range === 'all') {
-    ensureWindow(earliestWindowFrom());
-  } else {
-    const start = addDaysISO(today, -range);
-    ensureWindow(start);
-    rows = rows.filter(r => normalizeDate(r.date) >= start);
-  }
-  PACKAGING_STATE.coolers = packagingCoolers(rows);
-  updatePackagingMetrics();
-  displayPackagingTable();
-}
-
-/** Dish rows folded into coolers, newest first. */
-function packagingCoolers(rows) {
-  const coolers = new Map();
-  rows.forEach(r => {
-    const key = r.submissionId || [r.date, r.time, r.kitchen, r.store].join('|');
-    if (!coolers.has(key)) {
-      coolers.set(key, {
-        key, date: r.date, time: r.time || '', kitchen: r.kitchen || '', driver: r.driver || '',
-        storeName: storeNameOf(r), productTemp: r.productTemp, notes: r.notes || '',
-        loaded: 0, discarded: 0, dishes: []
-      });
-    }
-    const cooler = coolers.get(key);
-    cooler.loaded += parseInt(r.loaded, 10) || 0;
-    cooler.discarded += parseInt(r.discarded, 10) || 0;
-    cooler.dishes.push(r);
-  });
-  return Array.from(coolers.values()).sort((a, b) => (b.date + ' ' + b.time).localeCompare(a.date + ' ' + a.time));
-}
-
-function updatePackagingMetrics() {
-  const coolers = PACKAGING_STATE.coolers;
-  const loaded = coolers.reduce((sum, c) => sum + c.loaded, 0);
-  const discarded = coolers.reduce((sum, c) => sum + c.discarded, 0);
-  const temps = coolers.map(c => parseFloat(c.productTemp)).filter(t => !isNaN(t));
-  const warmest = temps.length ? Math.max(...temps) : null;
-  const over = temps.filter(t => t > TEMP_LIMIT_F).length;
-
-  const grid = document.getElementById('packaging-metrics');
-  grid.textContent = '';
-  [
-    ['Coolers Loaded', coolers.length.toLocaleString(), 'One per store per pickup', false],
-    ['Items Loaded', loaded.toLocaleString(), discarded.toLocaleString() + ' discarded at loading', false],
-    ['Warmest Product', warmest === null ? '—' : warmest + '°F', 'Limit ' + TEMP_LIMIT_F + '°F', warmest !== null && warmest > TEMP_LIMIT_F],
-    ['Over Limit', over.toLocaleString(), 'Coolers with product above ' + TEMP_LIMIT_F + '°F', over > 0]
-  ].forEach(([label, value, sub, alert]) => {
-    const card = makeEl('div', 'metric-card' + (alert ? ' alert' : ''));
-    card.appendChild(makeEl('div', 'metric-label', label));
-    card.appendChild(makeEl('div', 'metric-value', value));
-    card.appendChild(makeEl('div', 'metric-sub', sub));
-    grid.appendChild(card);
-  });
-}
-
-function displayPackagingTable() {
-  const coolers = PACKAGING_STATE.coolers;
-  const container = document.getElementById('packaging-table-container');
-  const pagination = document.getElementById('packaging-pagination');
-  document.getElementById('packaging-record-count').textContent = coolers.length + ' cooler' + (coolers.length === 1 ? '' : 's');
-  container.textContent = '';
-  if (!coolers.length) {
-    container.appendChild(makeEl('p', 'hint', 'No coolers in this range'));
-    pagination.hidden = true;
-    return;
-  }
-
-  const totalPages = Math.max(1, Math.ceil(coolers.length / PACKAGING_STATE.perPage));
-  PACKAGING_STATE.page = Math.min(Math.max(1, PACKAGING_STATE.page), totalPages);
-  const start = (PACKAGING_STATE.page - 1) * PACKAGING_STATE.perPage;
-  const page = coolers.slice(start, start + PACKAGING_STATE.perPage);
-
-  const table = makeEl('table', 'data-table packaging-table');
-  const thead = makeEl('thead');
-  const headRow = makeEl('tr');
-  ['Date', 'Time', 'Kitchen', 'Driver', 'Intended Store', 'Loaded', 'Discarded', 'Product Temp'].forEach(h => headRow.appendChild(makeEl('th', '', h)));
-  thead.appendChild(headRow);
-  table.appendChild(thead);
-  const tbody = makeEl('tbody');
-  page.forEach(cooler => {
-    const warm = parseFloat(cooler.productTemp) > TEMP_LIMIT_F;
-    const row = makeEl('tr', 'packaging-cooler' + (warm ? ' is-warm' : '') + (PACKAGING_STATE.open[cooler.key] ? ' is-open' : ''));
-    [normalizeDate(cooler.date), cooler.time, cooler.kitchen, cooler.driver, cooler.storeName,
-     String(cooler.loaded), String(cooler.discarded), isNaN(parseFloat(cooler.productTemp)) ? '—' : parseFloat(cooler.productTemp) + '°F']
-      .forEach(text => row.appendChild(makeEl('td', '', text)));
-    row.onclick = () => {
-      PACKAGING_STATE.open[cooler.key] = !PACKAGING_STATE.open[cooler.key];
-      displayPackagingTable();
-    };
-    tbody.appendChild(row);
-    if (PACKAGING_STATE.open[cooler.key]) tbody.appendChild(packagingDishesRow(cooler));
-  });
-  table.appendChild(tbody);
-  container.appendChild(table);
-
-  pagination.hidden = totalPages <= 1;
-  document.getElementById('packaging-page-info').textContent = 'Page ' + PACKAGING_STATE.page + ' of ' + totalPages;
-}
-
-/** The dish lines of one cooler, as a row spanning the table. */
-function packagingDishesRow(cooler) {
-  const row = makeEl('tr', 'packaging-dishes');
-  const cell = makeEl('td');
-  cell.colSpan = 8;
-  const inner = makeEl('table', 'packaging-dishes-table');
-  const head = makeEl('tr');
-  ['Dish', 'Loaded', 'Discarded', 'Reason'].forEach(h => head.appendChild(makeEl('th', '', h)));
-  inner.appendChild(head);
-  cooler.dishes.forEach(d => {
-    const line = makeEl('tr');
-    [d.dish || '', String(d.loaded || 0), String(d.discarded || 0), d.discardReason || ''].forEach(text => line.appendChild(makeEl('td', '', text)));
-    inner.appendChild(line);
-  });
-  cell.appendChild(inner);
-  if (cooler.notes) cell.appendChild(makeEl('p', 'packaging-notes', 'Notes: ' + cooler.notes));
-  row.appendChild(cell);
-  return row;
-}
-
-function packagingPage(delta) {
-  PACKAGING_STATE.page += delta;
-  displayPackagingTable();
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
@@ -2761,7 +2595,7 @@ const CONFIG_LISTS = [
       { key: 'location',    label: 'Location',     kind: 'text', required: true, editable: true }
     ],
     verified: true,
-    blurb: 'Where batches are cooked and coolers are loaded. The production and packaging forms carry the kitchen name, and its QR code carries its System ID. The Kitchen ID is the identifier the organisation named by Kitchen Type uses for it: a Taipei kitchen\'s is assigned on save, TK-001 upward, and a Giant kitchen\'s is entered.' },
+    blurb: 'Where batches are cooked. The production form carries the kitchen name, and its QR code carries its System ID. The Kitchen ID is the identifier the organisation named by Kitchen Type uses for it: a Taipei kitchen\'s is assigned on save, TK-001 upward, and a Giant kitchen\'s is entered.' },
   { key: 'stores',      label: 'Stores',      noun: 'store',      byName: false,
     attrs: [
       { key: 'storeType', label: 'Store Type', kind: 'type' },
@@ -2769,12 +2603,12 @@ const CONFIG_LISTS = [
       { key: 'location',  label: 'Location',   kind: 'text', required: true, editable: true }
     ],
     verified: true,
-    blurb: 'Where coolers are bound for and deliveries go. The packaging and delivery forms carry the store name, and its QR code carries its System ID. The Store ID is the identifier the organisation named by Store Type uses for it: for a Giant store, its store number.' },
+    blurb: 'Where deliveries go. The delivery form carries the store name, and its QR code carries its System ID. The Store ID is the identifier the organisation named by Store Type uses for it: for a Giant store, its store number.' },
   { key: 'dishes',      label: 'Dishes',      noun: 'dish',       byName: false,
     attrs: [{ key: 'upc', label: 'UPC', kind: 'upc' }],   // Giant's 14-digit code for the dish, which its sales rows carry; set when the dish is added, not edited here
     activeToggle: true,   // the one list with a pause switch as well as delete: a dish is tried for a while, then kept or not
     verified: true,
-    blurb: 'What is cooked, loaded and delivered. All three forms show these as cards, in this order. Switch a dish off to pause it without losing its place; delete it to retire it.' },
+    blurb: 'What is cooked and delivered. Both forms show these as cards, in this order. Switch a dish off to pause it without losing its place; delete it to retire it.' },
   // `records` names where a form's free-text "+ Add new" lands, so the unlisted-names card
   // can offer what was typed. Only the two people pickers accept typed names.
   { key: 'cooks',       label: 'Cooks',       noun: 'cook',       byName: false, attrs: [],
@@ -2782,7 +2616,7 @@ const CONFIG_LISTS = [
     blurb: 'Who cooks a batch. The production form offers these and also accepts a typed name.' },
   { key: 'drivers',     label: 'Drivers',     noun: 'driver',     byName: false, attrs: [],
     records: [{ source: 'deliveries', field: 'driver' }],
-    blurb: 'Who loads the coolers and delivers. The packaging and delivery forms offer these and also accept a typed name.' },
+    blurb: 'Who delivers. The delivery form offers these and also accepts a typed name.' },
   { key: 'supervisors', label: 'Supervisors', noun: 'supervisor', byName: false, attrs: [],
     blurb: 'Who may resolve a violation. The dashboard offers these on a violation\'s card; no form reads them.' }
 ];

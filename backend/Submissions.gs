@@ -35,8 +35,6 @@ function requiredFields() {
   return {
     production: { tab: 'Production', text: ['date', 'kitchen', 'cook', 'cookStart', 'cookEnd', 'dish'],
                   numbers: ['qtyProduced', 'qtyDiscarded'], reasons: { qtyDiscarded: 'discardReason' } },
-    packaging:  { tab: 'Packaging', text: ['date', 'time', 'kitchen', 'driver', 'store', 'dish'],
-                  numbers: ['loaded', 'discarded'], reasons: { discarded: 'discardReason' } },
     delivery:   { tab: 'Deliveries', text: ['date', 'driver', 'arrive', 'storeId', 'dish', 'casePrefillPercent', 'receivedBy'],
                   numbers: ['added', 'before', 'removed'], reasons: { removed: 'reason' } }
   };
@@ -96,28 +94,6 @@ function handleProductionSubmission(payload, ctx) {
   if (!ctx.duplicate) {
     try {
       checkViolations(rows, ctx, 'production');
-    } catch (alertError) {
-      note(ctx, 'violation_check_failed=' + alertError.message);
-      Logger.log(`Warning: violation check failed: ${alertError}`);
-    }
-  }
-  ctx.logEntry.status = 'SUCCESS';
-  return jsonResponse({ status: 'ok', duplicate: !!ctx.duplicate });
-}
-
-/**
- * One cooler loaded at a kitchen for one store: the rows are written, then its temperature is
- * checked the way a delivery's are. Written first, checked second, for the same reason as
- * deliveries: losing an alert is recoverable, losing the record is not.
- */
-function handlePackagingSubmission(payload, ctx) {
-  const rows = normaliseRows(payload.rows || [], ctx);
-  const refused = refuseIncomplete(rows, 'packaging', ctx);
-  if (refused) return refused;
-  writeRecords('packaging', rows, ctx);
-  if (!ctx.duplicate) {
-    try {
-      checkViolations(rows, ctx, 'packaging');
     } catch (alertError) {
       note(ctx, 'violation_check_failed=' + alertError.message);
       Logger.log(`Warning: violation check failed: ${alertError}`);

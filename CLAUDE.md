@@ -8,11 +8,10 @@
   Release and its tag, the next minor version unless the pull request is labelled
   `release:major` or `release:patch`. Never propose pushing `prod` or a tag directly, or
   publishing a release by hand.
-- **Production, then packaging, then delivery, then sales.** Food is cooked, loaded into
-  coolers, delivered, then sold, so wherever these appear together — navigation, lists,
+- **Production, then delivery, then sales.** Food is cooked, delivered, then sold, so wherever these appear together — navigation, lists,
   data files, documentation, code — they come in that order.
 - **Records live in monthly spreadsheets.** One file per month inside a folder per year,
-  six tabs, headers generated from `backend/Schemas.gs`. A record is filed under its own
+  five tabs, headers generated from `backend/Schemas.gs`. A record is filed under its own
   date read in New York, so one submission can span two files.
 - **Header text is the read contract; column order is not.** Appends, reads and updates all
   locate columns by matching header text, so a tab can be reordered by hand without breaking
@@ -40,8 +39,8 @@
   and that organisation's own id, and a store's Store ID is the number its delivery rows
   carry. A Taipei kitchen's Kitchen ID is assigned when it is added, `TK-` and the next
   three-digit number past the highest on the list, and is never input or changed; a Giant
-  kitchen's is input. QR codes carry the location's UUID: a kitchen has one for the production form and
-  one for the packaging form, a store one for the delivery form, which also accepts the store
+  kitchen's is input. QR codes carry the location's UUID: a kitchen has one for the production form,
+  a store one for the delivery form, which also accepts the store
   number that codes printed earlier carry. A row is never removed from the sheet: an entry is deleted to retire it
   (hidden from the Config tab, restorable), and a dish may also be deactivated to pause it;
   history resolves its name either way. A dish carries `upc`, Giant's 14-digit code for it,

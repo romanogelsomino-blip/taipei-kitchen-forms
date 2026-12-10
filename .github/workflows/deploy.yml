@@ -243,8 +243,8 @@ jobs:
           } >> "$GITHUB_STEP_SUMMARY"
 
       # Reads can succeed while writes fail, so only real writes prove the deployment can
-      # reach its stores: one production row, one packaging row, then one delivery row. The
-      # three kinds share the dispatch but not the schema or tab; then one sales row, imported
+      # reach its stores: one production row, then one delivery row. The
+      # two kinds share the dispatch but not the schema or tab; then one sales row, imported
       # twice to prove it replaces rather than duplicates. Staging only: production has no
       # write-then-clean endpoint, so a synthetic row there would pollute the HACCP record.
       # Rows are dated today in New York so they file into the current month, and each tab
@@ -294,10 +294,6 @@ jobs:
           node scripts/smoke-payload.js production reference=reference.json "note=$NOTE" > production.json
           smoke_write Production production.json
           echo "production submission $(jq -r '.rows[0].submissionId' production.json): $(jq -r '.rows[0] | "\(.kitchen) / \(.cook) / \(.dish)"' production.json)"
-
-          node scripts/smoke-payload.js packaging reference=reference.json "note=$NOTE" > packaging.json
-          smoke_write Packaging packaging.json
-          echo "packaging submission $(jq -r '.rows[0].submissionId' packaging.json): $(jq -r '.rows[0] | "\(.kitchen) -> \(.store) / \(.driver) / \(.dish)"' packaging.json)"
 
           node scripts/smoke-payload.js delivery reference=reference.json "note=$NOTE" > delivery.json
           smoke_write Deliveries delivery.json

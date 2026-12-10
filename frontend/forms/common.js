@@ -181,7 +181,7 @@ function activeEntries(lists, key) {
 
 // ─── People picker ───────────────────────────────────────────────────────────
 // A <select> of list entries, ending in a "+ Add new…" option that reveals a free-text
-// input. Drivers on the packaging and delivery forms, cooks on the production form. The
+// input. Drivers on the delivery form, cooks on the production form. The
 // payload carries the chosen entry's name and System ID; a name typed under "+ Add new" is
 // recorded as typed with no id, and joins the list only when added on the dashboard.
 function createPeoplePicker({ selectId, customId, addLabel }) {

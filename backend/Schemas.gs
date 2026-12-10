@@ -1,4 +1,4 @@
-// Schemas.gs — the six tabs of a monthly file: headers, keys, and how rows are built and read.
+// Schemas.gs — the five tabs of a monthly file: headers, keys, and how rows are built and read.
 //
 // Header text is the read contract; column position is not. A column entry is
 // { header, key, type, width?, value? }: `key` is the payload field on write and the output key
@@ -11,13 +11,12 @@
 // serve both.
 
 function tabNames() {
-  return ['Production', 'Packaging', 'Deliveries', 'Sales', 'Violations', 'Executions'];
+  return ['Production', 'Deliveries', 'Sales', 'Violations', 'Executions'];
 }
 
 function schemaFor(tab) {
   switch (tab) {
     case 'Production': return productionSchema();
-    case 'Packaging':  return packagingSchema();
     case 'Deliveries': return deliveriesSchema();
     case 'Sales':      return salesSchema();
     case 'Violations': return violationsSchema();
@@ -56,37 +55,6 @@ function productionSchema() {
     { header: 'Submission ID',       key: 'submissionId',    type: 'text',    width: 290, value: submissionIdOf },
     { header: 'Submitted At',        key: 'clientTimestamp', type: 'instant' },
     { header: 'Received At',         key: 'serverTimestamp', type: 'instant', value: (row, ctx) => ctx.serverTimestamp }
-  ];
-}
-
-/**
- * One row per dish per cooler loaded at the kitchen, one cooler per intended store. The
- * product temperature, probed once per cooler, is on every row of its cooler. Kitchen and
- * store are each carried as name, System ID and the organisation's own id, as on the other
- * tabs.
- */
-function packagingSchema() {
-  return [
-    { header: 'Date',              key: 'date',            type: 'date' },
-    { header: 'Kitchen',           key: 'kitchen',         type: 'text',    width: 170 },
-    { header: 'Driver',            key: 'driver',          type: 'text' },
-    { header: 'Intended Store',    key: 'store',           type: 'text',    width: 120 },
-    { header: 'Dish',              key: 'dish',            type: 'text',    width: 220 },
-    { header: 'Time',              key: 'time',            type: 'time',    width: 90 },
-    { header: 'Loaded',            key: 'loaded',          type: 'number' },
-    { header: 'Discarded',         key: 'discarded',       type: 'number' },
-    { header: 'Discard Reason',    key: 'discardReason',   type: 'text',    width: 200 },
-    { header: 'Product Temp °F',   key: 'productTemp',     type: 'number',  width: 120 },
-    { header: 'Notes',             key: 'notes',           type: 'text',    width: 260 },
-    { header: 'Kitchen System ID', key: 'kitchenSystemId', type: 'text',    width: 290 },
-    { header: 'Kitchen ID',        key: 'kitchenId',       type: 'text',    width: 120 },
-    { header: 'Driver System ID',  key: 'driverSystemId',  type: 'text',    width: 290 },   // empty when the driver was typed under "+ Add new"
-    { header: 'Store System ID',   key: 'storeSystemId',   type: 'text',    width: 290 },
-    { header: 'Store ID',          key: 'storeId',         type: 'text',    width: 80 },
-    { header: 'Dish System ID',    key: 'dishSystemId',    type: 'text',    width: 290 },
-    { header: 'Submission ID',     key: 'submissionId',    type: 'text',    width: 290, value: submissionIdOf },
-    { header: 'Submitted At',      key: 'clientTimestamp', type: 'instant' },
-    { header: 'Received At',       key: 'serverTimestamp', type: 'instant', value: (row, ctx) => ctx.serverTimestamp }
   ];
 }
 
@@ -151,7 +119,7 @@ function salesSchema() {
 
 /**
  * One row per violation; open until Resolved At is filled. A violation belongs to a location,
- * a store (from a delivery) or a kitchen (from production or packaging): the row keys on the location's
+ * a store (from a delivery) or a kitchen (from production): the row keys on the location's
  * System ID and carries its name and type; the organisation's own id is not stored, the
  * dashboard attaches it when needed. Files written when violations were store-shaped held
  * the store number or name under Store; see normaliseRecords.
@@ -162,7 +130,7 @@ function violationsSchema() {
     { header: 'Time',               key: 'time',             type: 'time',    width: 90,  aliases: ['Arrival Time'] },
     { header: 'Location',           key: 'location',         type: 'text',    width: 150, aliases: ['Store'] },
     { header: 'Location Type',      key: 'locationType',     type: 'text',    width: 110 },   // Kitchen | Store
-    { header: 'Driver',             key: 'driver',           type: 'text' },   // packaging and delivery violations
+    { header: 'Driver',             key: 'driver',           type: 'text' },   // delivery violations
     { header: 'Cook',               key: 'cook',             type: 'text',    width: 140 },   // production violations
     { header: 'Type',               key: 'violationType',    type: 'text',    width: 170 },
     { header: 'Temp °F',            key: 'value',            type: 'number' },
@@ -202,7 +170,6 @@ function executionsSchema() {
 function tabLayout(tab) {
   return {
     Production: { rows: 4000, filterThrough: 'Dish' },
-    Packaging:  { rows: 6000, filterThrough: 'Dish' },
     Deliveries: { rows: 6000, filterThrough: 'Dish' },
     Sales:      { rows: 6000, filterThrough: 'Dish' },
     Violations: { rows: 1000, filterThrough: null },
@@ -292,7 +259,6 @@ function normaliseCell(value, type) {
 function normaliseRecords(tab, records) {
   const resolved = {   // the name field each System ID field stands behind
     Production: [['kitchenSystemId', 'kitchen'], ['cookSystemId', 'cook'], ['dishSystemId', 'dish']],
-    Packaging:  [['kitchenSystemId', 'kitchen'], ['driverSystemId', 'driver'], ['storeSystemId', 'store'], ['dishSystemId', 'dish']],
     Deliveries: [['storeSystemId', 'store'], ['driverSystemId', 'driver'], ['dishSystemId', 'dish']],
     Sales:      [['storeSystemId', 'store'], ['dishSystemId', 'dish']],
     Violations: [['locationSystemId', 'location'], ['driverSystemId', 'driver'], ['resolvedBySystemId', 'resolvedBy']]

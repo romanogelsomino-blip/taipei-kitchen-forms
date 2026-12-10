@@ -54,7 +54,7 @@ function openMonthly(monthKey, create) {
   return OPEN_MEMO[monthKey];
 }
 
-/** A brand-new monthly file: New York time zone, the four tabs in order, formatted headers. */
+/** A brand-new monthly file: New York time zone, its tabs in order, formatted headers. */
 function initMonthlyFile(ss) {
   ss.setSpreadsheetTimeZone(NY_TZ);
   const names = tabNames();
